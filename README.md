@@ -41,7 +41,7 @@ export PATH=$PATH:/usr/local/bin   # add to ~/.bashrc or ~/.zshrc
 | Application        | Linux AMD64 | Linux ARM64 | macOS AMD64 | macOS ARM64 |
 |--------------------|:-----------:|:-----------:|:-----------:|:-----------:|
 | 1Password          | ✅          | 🔜          | 🔜          | 🔜          |
-| Bitwarden          | ✅ AppImage | —           | 🔜          | 🔜          |
+| Bitwarden          | ✅          | ✅          | 🔜          | 🔜          |
 | Brave              | ✅          | 🔜          | 🔜          | 🔜          |
 | Darktable          | ✅          | 🔜          | 🔜          | 🔜          |
 | Draw.io Desktop    | ✅          | 🔜          | 🔜          | 🔜          |
