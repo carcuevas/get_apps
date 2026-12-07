@@ -116,6 +116,35 @@ set_chrome_sandbox() {
     chmod 4755  "${DEST_DIR}/chrome-sandbox"
 }
 
+# ── System packages ───────────────────────────────────────────────────────────
+
+# ensure_packages <required-cmd> pacman:"pkgs" apt:"pkgs" dnf:"pkgs"
+# Installs distro packages with the system package manager (official repos only).
+# Always includes the package named after <required-cmd>; dies if it's still missing.
+ensure_packages() {
+    local cmd="$1"; shift
+    local spec mgr="" pkgs=""
+    for spec in "$@"; do
+        local m="${spec%%:*}"
+        [ "$m" = "apt" ] && m=apt-get
+        command -v "$m" &>/dev/null || continue
+        mgr="${spec%%:*}"
+        pkgs="${spec#*:}"
+        break
+    done
+
+    log "Installing system packages: ${cmd} ${pkgs}"
+    # shellcheck disable=SC2086
+    case "$mgr" in
+        pacman) pacman -S --needed --noconfirm "$cmd" $pkgs ;;
+        apt)    apt-get update -qq && apt-get install -y "$cmd" $pkgs ;;
+        dnf)    dnf install -y "$cmd" $pkgs ;;
+        *)      log "No supported package manager found (pacman/apt/dnf)." ;;
+    esac || log "Package install failed — continuing."
+
+    command -v "$cmd" &>/dev/null || die "${cmd} is required but not installed. Install it manually and re-run."
+}
+
 # ── Version helpers ───────────────────────────────────────────────────────────
 
 gh_latest() {
