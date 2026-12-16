@@ -42,7 +42,9 @@ install_nixos() (
         dlog "Vendor download: ${url}"
         dlog "Build Nix package: ${package_link}"
         dlog "Launcher: ${BIN_DIR}/${PKG}"
-        dlog "Desktop: ${desktop_file}"
+        if [ "${NEEDS_DESKTOP:-false}" = true ]; then
+            dlog "Desktop: ${desktop_file}"
+        fi
         return
     fi
 
@@ -56,7 +58,7 @@ install_nixos() (
     download "$url" "$archive"
     verify_pinned_download "$archive" "$url"
 
-    mkdir -p "$INSTALL_BASE" "$BIN_DIR" "$DESKTOP_DIR" "$icon_dir"
+    mkdir -p "$INSTALL_BASE" "$BIN_DIR"
     nix --extra-experimental-features 'nix-command flakes' build \
         --option flake-registry "" \
         --impure --file "${SCRIPT_DIR}/nix/package.nix" \
@@ -65,8 +67,14 @@ install_nixos() (
         --out-link "$package_link"
 
     ln -sfnT "${package_link}/bin/${NIXOS_EXEC_FILE}" "${BIN_DIR}/${PKG}"
-    cp "${LIB_DIR}/icons/${PKG}.png" "${icon_dir}/getapp-${PKG}.png"
-    write_nixos_desktop_entry "${BIN_DIR}/${PKG}" > "${tmp_dir}/${PKG}.desktop"
-    install -m 644 "${tmp_dir}/${PKG}.desktop" "$desktop_file"
+    if [ -n "${NIXOS_DESKTOP_FILE:-}" ]; then
+        mkdir -p "$DESKTOP_DIR"
+        ln -sfnT "${package_link}/share/applications/${NIXOS_DESKTOP_FILE}" "$desktop_file"
+    elif [ "${NEEDS_DESKTOP:-false}" = true ]; then
+        mkdir -p "$DESKTOP_DIR" "$icon_dir"
+        cp "${LIB_DIR}/icons/${PKG}.png" "${icon_dir}/getapp-${PKG}.png"
+        write_nixos_desktop_entry "${BIN_DIR}/${PKG}" > "${tmp_dir}/${PKG}.desktop"
+        install -m 644 "${tmp_dir}/${PKG}.desktop" "$desktop_file"
+    fi
     log "Installed ${APP} ${VERSION:-latest} for the current user."
 )

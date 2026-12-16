@@ -174,7 +174,7 @@ hashicorp_latest() {
 
 reset_app_config() {
     unset PKG EXEC_FILE ARCHIVE_FORMAT VERSIONED NEEDS_DESKTOP NEEDS_CHROME_SANDBOX
-    unset NIXOS_EXEC_FILE
+    unset NIXOS_EXEC_FILE NIXOS_DESKTOP_FILE
     unset -f get_latest 2>/dev/null || true
     unset -f url_linux_amd64 url_linux_arm64 url_macos_amd64 url_macos_arm64 2>/dev/null || true
     unset -f post_extract post_install 2>/dev/null || true

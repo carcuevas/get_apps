@@ -74,6 +74,97 @@ use `getapp update winbox -v VERSION`. Use `-v VERSION` to select a specific
 Bitwarden release. The NixOS 1Password installer always pulls the latest stable
 release.
 
+### Pritunl Client on NixOS
+
+For the graphical client on x86-64 NixOS, install Pritunl Desktop from the
+official release and point the existing `pritunl-client.service` at its daemon.
+Run the following from the GetApps directory on the VPN workstation.
+
+```bash
+./getapp pritunl-desktop -v 1.4.4823.50
+
+getapp_packages="${XDG_DATA_HOME:-$HOME/.local/share}/getapp/packages"
+pritunl_package="$(readlink -e -- "$getapp_packages/pritunl-desktop")" &&
+  sudo nix-env --profile /nix/var/nix/profiles/pritunl-client --set "$pritunl_package" &&
+  sudo systemctl restart pritunl-client
+```
+
+Open **Pritunl Client** in the application launcher, or run `pritunl-desktop`.
+On a first connection that requires device approval, the app displays the
+registration key on the profile. Restarting the daemon interrupts active Pritunl
+tunnels. You can remove the old GetApps launcher and package link once the
+desktop client works. These paths do not contain VPN profiles.
+
+```bash
+if [ "$(readlink -- "$HOME/.local/bin/pritunl-client")" = "$getapp_packages/pritunl-client/bin/pritunl-client" ]; then
+  unlink "$HOME/.local/bin/pritunl-client"
+  unlink "$getapp_packages/pritunl-client"
+fi
+```
+
+#### CLI-only installation
+
+Install the CLI and daemon from Pritunl's official GitHub release on x86-64.
+GetApps verifies the archive's SHA-256 and builds the NixOS launchers as your
+regular user.
+
+```bash
+./getapp pritunl-client -v 1.4.4823.50
+```
+
+The workstation's NixOS VPN module defines `pritunl-client.service`. Add the
+built package to the root-owned profile that the service reads. From the
+GetApps directory:
+
+```bash
+pritunl_package="$(readlink -e -- "${XDG_DATA_HOME:-$HOME/.local/share}/getapp/packages/pritunl-client")" &&
+  sudo nix-env --profile /nix/var/nix/profiles/pritunl-client --set "$pritunl_package"
+```
+
+On the first install, apply the NixOS configuration to enable the service.
+From the `nixos-config` directory on `nixos-test`:
+
+```bash
+sudo nixos-rebuild switch --flake .#nixos-test
+```
+
+For updates, run `./getapp update pritunl-client -v VERSION`, refresh the
+root-owned profile using the command above, and run
+`sudo systemctl restart pritunl-client`. Restarting the daemon interrupts
+active Pritunl tunnels. Check the service and CLI with
+`systemctl is-active pritunl-client` and `pritunl-client list -j`.
+
+To pick up the OpenResolv fix, rebuild even if the version you installed is
+already `1.4.4823.50`. The updated package uses the host's OpenResolv settings
+and lets `wg-quick` update `/etc/resolv.conf` when the tunnel comes up or goes
+down. An existing `pritunl-client.service` only needs its package profile
+updated and the daemon restarted.
+
+#### Switch back from Pritunl Desktop
+
+Quit Pritunl Desktop, then run this from GetApps on the NixOS workstation.
+The commands install the CLI, repoint the daemon, and remove the GetApps desktop
+links after the CLI can read your profiles.
+
+```bash
+pritunl_data="${XDG_DATA_HOME:-$HOME/.local/share}"
+pritunl_packages="$pritunl_data/getapp/packages"
+./getapp pritunl-client -v 1.4.4823.50 &&
+  pritunl_cli="$(readlink -e -- "$pritunl_packages/pritunl-client")" &&
+  sudo nix-env --profile /nix/var/nix/profiles/pritunl-client --set "$pritunl_cli" &&
+  sudo systemctl restart pritunl-client &&
+  "$pritunl_cli/bin/pritunl-client" list -j &&
+  (
+    for link in "$HOME/.local/bin/pritunl-desktop" \
+      "$pritunl_data/applications/pritunl-desktop.desktop" \
+      "$pritunl_packages/pritunl-desktop"; do
+      if [ -L "$link" ]; then unlink "$link" || exit 1; fi
+    done
+  )
+```
+
+Reinstall and enable [Pritunl Manager for Noctalia](../noctalia-pritunl-manager/README.md#install).
+
 ## Platform & Architecture Support
 
 | Application        | Linux AMD64 | Linux ARM64 | macOS AMD64 | macOS ARM64 |
@@ -87,6 +178,8 @@ release.
 | Logcli (Grafana)   | ✅          | ✅          | ✅          | ✅          |
 | Packer             | ✅          | ✅          | ✅          | ✅          |
 | Postman            | ✅          | 🔜          | 🔜          | 🔜          |
+| Pritunl Client     | ✅ NixOS    | —           | —           | —           |
+| Pritunl Desktop    | ✅ NixOS    | —           | —           | —           |
 | Slacky (third-party Slack client) | — | ✅ AppImage | —        | —           |
 | Terraform          | ✅          | ✅          | ✅          | ✅          |
 | Tidal Hi-Fi        | ✅ AppImage | —           | —           | —           |

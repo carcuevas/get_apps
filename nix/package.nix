@@ -28,6 +28,8 @@ let
       inherit version src;
       extraPkgs = pkgs: [ pkgs.nss pkgs.alsa-lib ];
     };
+    pritunl-client = import ./pritunl-client.nix { inherit pkgs version src; };
+    pritunl-desktop = import ./pritunl-client.nix { inherit pkgs version src; desktop = true; };
     winbox = pkgs.winbox4.overrideAttrs (_: {
       inherit version src;
     });
