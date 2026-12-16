@@ -41,7 +41,7 @@ export PATH=$PATH:/usr/local/bin   # add to ~/.bashrc or ~/.zshrc
 | Application        | Linux AMD64 | Linux ARM64 | macOS AMD64 | macOS ARM64 |
 |--------------------|:-----------:|:-----------:|:-----------:|:-----------:|
 | 1Password          | ✅          | 🔜          | 🔜          | 🔜          |
-| Bitwarden          | ✅ AppImage | —           | 🔜          | 🔜          |
+| Bitwarden          | ✅          | ✅          | 🔜          | 🔜          |
 | Brave              | ✅          | 🔜          | 🔜          | 🔜          |
 | Darktable          | ✅          | 🔜          | 🔜          | 🔜          |
 | Draw.io Desktop    | ✅          | 🔜          | 🔜          | 🔜          |
@@ -53,7 +53,8 @@ export PATH=$PATH:/usr/local/bin   # add to ~/.bashrc or ~/.zshrc
 | Terraform          | ✅          | ✅          | ✅          | ✅          |
 | Tidal Hi-Fi        | ✅ AppImage | —           | —           | —           |
 | VS Code            | ✅          | 🔜          | 🔜          | 🔜          |
-| WinBox             | ✅          | —           | ✅ †        | ✅ †        |
+| WinBox             | ✅          | ✅ ‡        | ✅ †        | ✅ †        |
 
 ✅ = working · 🔜 = planned · — = not available from vendor  
-† WinBox macOS is a universal binary (Intel + Apple Silicon) in a single DMG
+† WinBox macOS is a universal binary (Intel + Apple Silicon) in a single DMG  
+‡ WinBox Linux ARM64 runs the x86_64 build through [box64](https://github.com/ptitSeb/box64), installed from your distro's repos (pacman/apt/dnf)
