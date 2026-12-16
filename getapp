@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # getapp — install applications from official sources
 # Usage:
 #   getapp <app> [-v VERSION] [--dry-run]
@@ -21,6 +21,8 @@ APPS_DIR="${SCRIPT_DIR}/apps"
 
 # shellcheck source=lib/common.sh
 source "${LIB_DIR}/common.sh"
+# shellcheck source=lib/nixos.sh
+source "${LIB_DIR}/nixos.sh"
 
 # ── Argument parsing ──────────────────────────────────────────────────────────
 
@@ -55,7 +57,7 @@ esac
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        -v|--version) VERSION="$2"; shift 2 ;;
+        -v|--version) [ $# -ge 2 ] || die "$1 requires a version"; VERSION="$2"; shift 2 ;;
         --dry-run)    DRY_RUN=true; shift ;;
         -h|--help)    usage ;;
         *)
@@ -72,6 +74,7 @@ if [ "$SUBCOMMAND" = "update" ] && [ -z "$APP" ]; then
 fi
 
 [ -z "$APP" ] && usage
+[[ "$APP" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "Invalid app name: ${APP}"
 
 # ── Load app config ───────────────────────────────────────────────────────────
 

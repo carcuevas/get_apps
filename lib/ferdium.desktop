@@ -5,6 +5,6 @@ Exec=/usr/local/bin/ferdium %U
 Icon=/opt/ferdium/icon.png
 Terminal=false
 Type=Application
-Categories=Network;Application;
+Categories=Network;InstantMessaging;
 StartupNotify=true
 StartupWMClass=Ferdium

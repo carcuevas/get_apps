@@ -1,0 +1,36 @@
+{
+  nixpkgs,
+  app,
+  version,
+  archive,
+}:
+let
+  pkgs = import (builtins.getFlake nixpkgs).outPath {
+    system = builtins.currentSystem;
+    config.allowUnfreePredicate = pkg: builtins.elem (pkgs.lib.getName pkg) [ "winbox" "1password" ];
+  };
+  # GetApps already downloaded the vendor payload. Import that file into the store.
+  src = builtins.path {
+    path = /. + archive;
+    name = builtins.baseNameOf archive;
+  };
+  packages = {
+    "1password" = pkgs._1password-gui.overrideAttrs (_: {
+      inherit version src;
+    });
+    bitwarden = pkgs.appimageTools.wrapType2 {
+      pname = "bitwarden";
+      inherit version src;
+      extraPkgs = pkgs: [ pkgs.libnotify pkgs.pcsclite ];
+    };
+    ferdium = pkgs.appimageTools.wrapType2 {
+      pname = "ferdium";
+      inherit version src;
+      extraPkgs = pkgs: [ pkgs.nss pkgs.alsa-lib ];
+    };
+    winbox = pkgs.winbox4.overrideAttrs (_: {
+      inherit version src;
+    });
+  };
+in
+packages.${app}

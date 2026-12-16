@@ -6,6 +6,6 @@ Icon=/opt/bitwarden/icon.png
 Terminal=false
 Type=Application
 StartupNotify=true
-StartupWMClass=Bitwarden
+StartupWMClass=bitwarden
 Categories=Utility;Security;
 MimeType=x-scheme-handler/bitwarden;

@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # common.sh — shared functions for getapp
 # Sourced by getapp; not executed directly.
 
@@ -21,10 +22,20 @@ detect_platform() {
         aarch64|arm64) ARCH=arm64 ;;
         *)             die "Unsupported architecture: $(uname -m)" ;;
     esac
+
+    BACKEND=native
+    if [ "$OS" = linux ] && [ -r /etc/os-release ] && grep -Eq '^ID=("nixos"|nixos)$' /etc/os-release; then
+        BACKEND=nixos
+    fi
 }
 
 set_install_paths() {
-    if [ "$OS" = "linux" ]; then
+    if [ "$BACKEND" = nixos ]; then
+        DATA_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}"
+        INSTALL_BASE="${DATA_HOME}/getapp/packages"
+        BIN_DIR="${HOME}/.local/bin"
+        DESKTOP_DIR="${DATA_HOME}/applications"
+    elif [ "$OS" = "linux" ]; then
         INSTALL_BASE="/opt"
         BIN_DIR="/usr/local/bin"
         DESKTOP_DIR="/usr/share/applications"
@@ -47,7 +58,7 @@ download() {
     if command -v wget &>/dev/null; then
         wget -q --show-progress -O "$dest" "$url" || die "Download failed: $url"
     elif command -v curl &>/dev/null; then
-        curl -L --progress-bar -o "$dest" "$url"   || die "Download failed: $url"
+        curl -fL --progress-bar -o "$dest" "$url"  || die "Download failed: $url"
     else
         die "Neither wget nor curl found. Install one of them first."
     fi
@@ -111,7 +122,7 @@ set_chrome_sandbox() {
     fi
     # Some archive layouts (e.g. a raw AppImage) don't ship a separate
     # chrome-sandbox binary — sandboxing is bundled inside instead.
-    [ -f "${DEST_DIR}/chrome-sandbox" ] || return
+    [ -f "${DEST_DIR}/chrome-sandbox" ] || return 0
     chown root: "${DEST_DIR}/chrome-sandbox"
     chmod 4755  "${DEST_DIR}/chrome-sandbox"
 }
@@ -163,19 +174,26 @@ hashicorp_latest() {
 
 reset_app_config() {
     unset PKG EXEC_FILE ARCHIVE_FORMAT VERSIONED NEEDS_DESKTOP NEEDS_CHROME_SANDBOX
+    unset NIXOS_EXEC_FILE
     unset -f get_latest 2>/dev/null || true
     unset -f url_linux_amd64 url_linux_arm64 url_macos_amd64 url_macos_arm64 2>/dev/null || true
     unset -f post_extract post_install 2>/dev/null || true
+    unset -f verify_pinned_download 2>/dev/null || true
 }
 
 # ── Main install orchestrator ─────────────────────────────────────────────────
 
 install_app() {
+    if [ "$BACKEND" = nixos ] && { [ "$ARCH" != amd64 ] || [ -z "${NIXOS_EXEC_FILE:-}" ]; }; then
+        die "${APP} has no GetApps package for NixOS/${ARCH} yet."
+    fi
+
     # Resolve version
     if [ -z "$VERSION" ] && declare -f get_latest &>/dev/null; then
         log "Fetching latest version..."
-        VERSION=$(get_latest)
-        [ -z "$VERSION" ] && die "Could not determine latest version for ${APP}."
+        if ! VERSION=$(get_latest) || [ -z "$VERSION" ]; then
+            die "Could not determine latest version for ${APP}."
+        fi
         log "Latest: ${VERSION}"
     fi
 
@@ -183,12 +201,19 @@ install_app() {
     if [ -z "$VERSION" ] && [ "${VERSIONED:-true}" = "true" ]; then
         die "${APP} requires a version. Use: getapp ${APP} -v VERSION"
     fi
+    [[ -z "$VERSION" || "$VERSION" =~ ^[[:alnum:]][[:alnum:].+_-]*$ ]] \
+        || die "Invalid version: ${VERSION}"
 
     # Build platform URL
     local url_func="url_${OS}_${ARCH}"
     declare -f "$url_func" &>/dev/null || die "${APP} is not available for ${OS}/${ARCH}."
     local SRC_URL
-    SRC_URL=$($url_func)
+    SRC_URL=$($url_func) || return
+
+    if [ "$BACKEND" = nixos ]; then
+        install_nixos "$SRC_URL"
+        return
+    fi
 
     # Destination directory
     if [ "${VERSIONED:-true}" = "true" ] && [ -n "$VERSION" ]; then
@@ -221,7 +246,9 @@ install_app() {
         printf "  %-14s %s\n" "Install:"  "${DEST_DIR}"
         printf "  %-14s %s\n" "Binary:"   "${BIN_DIR}/${PKG}"
         [ "${NEEDS_DESKTOP:-false}"        = "true" ] && printf "  %-14s %s\n" "Desktop:"  "${DESKTOP_DIR:-N/A}/${PKG}.desktop"
-        [ "${NEEDS_CHROME_SANDBOX:-false}" = "true" ] && printf "  %-14s %s\n" "Sandbox:"  "chrome-sandbox (setuid root)"
+        if [ "${NEEDS_CHROME_SANDBOX:-false}" = "true" ] && [ "$fmt" != appimage ]; then
+            printf "  %-14s %s\n" "Sandbox:" "chrome-sandbox (setuid root)"
+        fi
         echo ""
         return
     fi
@@ -309,15 +336,23 @@ list_apps() {
 }
 
 update_all() {
+    detect_platform
+    set_install_paths
+
     for f in "${APPS_DIR}"/*.sh; do
         APP=$(basename "$f" .sh)
         VERSION=""
         reset_app_config
         # shellcheck source=/dev/null
         source "$f"
+        if [ "$BACKEND" = nixos ]; then
+            [ -L "${INSTALL_BASE}/${PKG}" ] || continue
+            if [ "${VERSIONED:-true}" = true ] && ! declare -f get_latest &>/dev/null; then
+                log "Update ${APP} with getapp update ${APP} -v VERSION."
+                continue
+            fi
+        fi
         log "Updating ${APP}..."
-        detect_platform
-        set_install_paths
         install_app
     done
 }

@@ -3,6 +3,13 @@ EXEC_FILE=WinBox
 ARCHIVE_FORMAT=zip
 NEEDS_DESKTOP=true
 NEEDS_CHROME_SANDBOX=false
+NIXOS_EXEC_FILE=WinBox
+
+verify_pinned_download() {
+    if [ "$VERSION" = 4.5 ]; then
+        verify_sha256 "$1" 5192817089eb91ac5d03edc68661b2603ef81f8098627ab4fd9425b6cc7546a2
+    fi
+}
 
 # No API for latest WinBox version — use -v VERSION  e.g.: getapp winbox -v 4.1
 # macOS build is a universal binary (Intel + Apple Silicon) distributed as a single DMG
