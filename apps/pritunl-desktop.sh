@@ -1,10 +1,10 @@
 PKG=pritunl-desktop
+APP_BACKEND=nixos
 NIXOS_EXEC_FILE=pritunl-desktop
 NIXOS_DESKTOP_FILE=pritunl-client-electron.desktop
 NEEDS_DESKTOP=true
 
 url_linux_amd64() {
-    [ "$BACKEND" = nixos ] || die "Pritunl Desktop currently supports x86-64 NixOS in GetApps."
     [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || die "Invalid Pritunl Desktop version: $VERSION"
     echo "https://github.com/pritunl/pritunl-client/releases/download/${VERSION}/pritunl-client-electron-${VERSION}-1-x86_64.pkg.tar.zst"
 }

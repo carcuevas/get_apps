@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$EUID" -eq 0 ]; then
+    echo "Run Boosteroid as your regular user." >&2
+    exit 1
+fi
+
+launcher=$(readlink -f -- "$0")
+release=${launcher%/bin/*}
+if [ -L "$release/runtime" ]; then
+    exec "$release/runtime/bin/boosteroid" "$release/app" "$@"
+fi
+
+# The empty component in the vendor RUNPATH searches the working directory.
+cd -- "$release/app"
+exec ./Boosteroid "$@"

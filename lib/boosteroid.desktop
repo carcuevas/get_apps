@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Boosteroid
+Comment=Cloud gaming client
+Exec=/usr/local/bin/boosteroid
+Icon=applications-games
+Terminal=false
+Type=Application
+Categories=Game;

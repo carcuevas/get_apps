@@ -10,9 +10,12 @@ This started when I was using Arch Linux and not trusting some AUR repos, so I g
 
 - `bash`, `wget` or `curl`
 - `tar`, `unzip`
-- `sudo` access
+- `sudo` access for system-wide installs
 
 ## How it works
+
+`./getapp list` shows the applications available for the current OS, distro
+backend, and CPU architecture. The list comes from the local package definitions.
 
 Scripts handle downloading, extracting, symlinking, and desktop integration automatically. Some auto-fetch the latest release — no version needed:
 
@@ -68,11 +71,11 @@ launchers by name from a terminal. GetApps uses the
 `nixpkgs` flake registry entry by default. Set `GETAPP_NIXPKGS` to a different
 flake reference to use your own pin.
 
-On NixOS, `getapp update` updates GetApps installs of Ferdium, Bitwarden, and
-1Password. Use `getapp update APP` to update one of them. WinBox version changes
-use `getapp update winbox -v VERSION`. Use `-v VERSION` to select a specific
-Bitwarden release. The NixOS 1Password installer always pulls the latest stable
-release.
+On NixOS, `getapp update` updates GetApps installs of Ferdium, Bitwarden,
+1Password, and Boosteroid. Use `getapp update APP` to update one of them.
+WinBox version changes use `getapp update winbox -v VERSION`. Use `-v VERSION`
+to select a specific Bitwarden release. The NixOS 1Password installer always
+pulls the latest stable release.
 
 ### Pritunl Client on NixOS
 
@@ -165,12 +168,92 @@ pritunl_packages="$pritunl_data/getapp/packages"
 
 Reinstall and enable [Pritunl Manager for Noctalia](../noctalia-pritunl-manager/README.md#install).
 
+## Boosteroid
+
+On x86-64 Linux, including NixOS, run these commands as your regular user.
+GetApps uses `wget`, GNU `tar` and coreutils, and `flock` from util-linux.
+
+```bash
+./getapp boosteroid
+./getapp update boosteroid
+```
+
+Launch **Boosteroid** from your application menu or run
+`~/.local/bin/boosteroid`. If Boosteroid is missing from application search,
+`./getapp update boosteroid` refreshes its desktop entry even when the client
+is already up to date. The client comes from Boosteroid's rolling portable
+archive. GetApps downloads it over HTTPS with `wget`, checks that the archive
+contains a single regular `Boosteroid` member, and extracts the original x86-64
+ELF. The launcher starts it from its own application directory because the
+vendor RUNPATH includes the working directory. [Official portable archive](https://boosteroid.com/linux/installer/boosteroid_portable.tar)
+
+Each release records the local archive SHA-256 in `archive.sha256` and the
+executable SHA-256 in `executable.sha256`. These hashes detect changes and
+check the installed bytes. They provide no independent verification of vendor
+authenticity. The archive observed during integration had SHA-256
+`478b379c0f58c9a368bced380eff6cbeaed9ff2f49c912c815f2f84d51648eaa`.
+Install and update commands always use the vendor's current archive at that URL.
+
+The active release is linked at
+`${XDG_DATA_HOME:-$HOME/.local/share}/getapp/packages/boosteroid`. Updates skip
+an unchanged, intact release and atomically switch to a staged release after
+successful installation. Older release directories are kept under
+`boosteroid-releases` so they can be used after a rollback. On NixOS each
+release also keeps its own Nix GC root. Rerun `./getapp boosteroid` to refresh
+the launcher or rebuild the compatibility wrapper with a different
+`GETAPP_NIXPKGS` even when the vendor archive is unchanged.
+
+To roll back after an update, quit Boosteroid and switch the active link to
+the previous release.
+
+```bash
+packages="${XDG_DATA_HOME:-$HOME/.local/share}/getapp/packages"
+flock "$packages/boosteroid-releases/.lock" bash -eu -c '
+    current="$1/boosteroid"
+    previous=$(readlink -e -- "$current/previous")
+    stage=$(mktemp -d "$1/.boosteroid-rollback.XXXXXXXX")
+    trap '\''rm -rf -- "$stage"'\'' EXIT
+    ln -s -- "$previous" "$stage/current"
+    mv -fT -- "$stage/current" "$current"
+' bash "$packages"
+```
+
+### Graphics, audio, and gamepads
+
+The NixOS launcher uses a dedicated `buildFHSEnv` wrapper from the existing
+GetApps Nixpkgs input. The vendor executable stays in the private, writable
+release directory so it can create `bstr_client.log` beside itself. If an older
+GetApps installation fails with a read-only Nix store path for that log, run
+`./getapp update boosteroid` to replace its launcher and release.
+Updates run independently of system rebuilds and
+require no global `nix-ld` configuration. On other Linux distributions, the
+launcher uses the distro's glibc and runtime libraries. These include the
+X11/XCB, Wayland, PulseAudio, ALSA, VA-API, OpenGL, VDPAU, NUMA, udev, font,
+xz, PCRE2, and D-Bus libraries.
+
+- Use a graphical session with XWayland enabled if running a Wayland
+  compositor. The wrapper carries through the session's display and sockets.
+- AMD hardware decoding uses the host's Mesa `radeonsi` VA-API driver and
+  access to `/dev/dri/renderD*`. On NixOS the wrapper looks for the driver under
+  `/run/opengl-driver/lib/dri`. Run `vainfo --display drm` as your regular user
+  to check driver and codec availability.
+- PipeWire audio uses its PulseAudio-compatible server. On NixOS this is
+  `services.pipewire.pulse.enable`.
+- Gamepads use the host's input devices and udev permissions. Connect the
+  controller in the desktop session. If the device requires additional udev
+  rules, configure them on the host. On NixOS, `hardware.steam-hardware.enable`
+  supplies rules for supported controllers.
+
+Run the platform list and Boosteroid regression tests on x86-64 Linux with
+`bash tests/getapp.sh`. They use local fixtures and temporary user paths.
+
 ## Platform & Architecture Support
 
 | Application        | Linux AMD64 | Linux ARM64 | macOS AMD64 | macOS ARM64 |
 |--------------------|:-----------:|:-----------:|:-----------:|:-----------:|
 | 1Password          | ✅          | 🔜          | 🔜          | 🔜          |
 | Bitwarden          | ✅          | ✅          | 🔜          | 🔜          |
+| Boosteroid         | ✅ Portable | —           | —           | —           |
 | Brave              | ✅          | 🔜          | 🔜          | 🔜          |
 | Darktable          | ✅          | 🔜          | 🔜          | 🔜          |
 | Draw.io Desktop    | ✅          | 🔜          | 🔜          | 🔜          |

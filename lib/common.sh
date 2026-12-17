@@ -29,12 +29,16 @@ detect_platform() {
     fi
 }
 
+set_user_install_paths() {
+    DATA_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}"
+    INSTALL_BASE="${DATA_HOME}/getapp/packages"
+    BIN_DIR="${HOME}/.local/bin"
+    DESKTOP_DIR="${DATA_HOME}/applications"
+}
+
 set_install_paths() {
     if [ "$BACKEND" = nixos ]; then
-        DATA_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}"
-        INSTALL_BASE="${DATA_HOME}/getapp/packages"
-        BIN_DIR="${HOME}/.local/bin"
-        DESKTOP_DIR="${DATA_HOME}/applications"
+        set_user_install_paths
     elif [ "$OS" = "linux" ]; then
         INSTALL_BASE="/opt"
         BIN_DIR="/usr/local/bin"
@@ -174,19 +178,32 @@ hashicorp_latest() {
 
 reset_app_config() {
     unset PKG EXEC_FILE ARCHIVE_FORMAT VERSIONED NEEDS_DESKTOP NEEDS_CHROME_SANDBOX
-    unset NIXOS_EXEC_FILE NIXOS_DESKTOP_FILE
+    unset NIXOS_EXEC_FILE NIXOS_DESKTOP_FILE APP_BACKEND
     unset -f get_latest 2>/dev/null || true
     unset -f url_linux_amd64 url_linux_arm64 url_macos_amd64 url_macos_arm64 2>/dev/null || true
     unset -f post_extract post_install 2>/dev/null || true
     unset -f verify_pinned_download 2>/dev/null || true
+    unset -f install_portable 2>/dev/null || true
 }
 
 # ── Main install orchestrator ─────────────────────────────────────────────────
 
-install_app() {
+check_app_platform() {
     if [ "$BACKEND" = nixos ] && { [ "$ARCH" != amd64 ] || [ -z "${NIXOS_EXEC_FILE:-}" ]; }; then
-        die "${APP} has no GetApps package for NixOS/${ARCH} yet."
+        printf '%s\n' "${APP} has no GetApps package for NixOS/${ARCH} yet."
+        return 1
     fi
+    if [ "${APP_BACKEND:-$BACKEND}" != "$BACKEND" ] ||
+        ! declare -f "url_${OS}_${ARCH}" &>/dev/null; then
+        printf '%s\n' "${APP} is not available for ${OS}/${ARCH} using the ${BACKEND} backend."
+        return 1
+    fi
+    return 0
+}
+
+install_app() {
+    local platform_error
+    platform_error=$(check_app_platform) || die "$platform_error"
 
     # Resolve version
     if [ -z "$VERSION" ] && declare -f get_latest &>/dev/null; then
@@ -206,9 +223,14 @@ install_app() {
 
     # Build platform URL
     local url_func="url_${OS}_${ARCH}"
-    declare -f "$url_func" &>/dev/null || die "${APP} is not available for ${OS}/${ARCH}."
     local SRC_URL
     SRC_URL=$($url_func) || return
+
+    if declare -f install_portable &>/dev/null; then
+        set_user_install_paths
+        install_portable "$SRC_URL"
+        return
+    fi
 
     if [ "$BACKEND" = nixos ]; then
         install_nixos "$SRC_URL"
@@ -329,15 +351,21 @@ install_app() {
 # ── List / update ─────────────────────────────────────────────────────────────
 
 list_apps() {
+    detect_platform
     echo "Available apps:"
-    for f in "${APPS_DIR}"/*.sh; do
-        echo "  - $(basename "$f" .sh)"
+    local config APP
+    for config in "${APPS_DIR}"/*.sh; do
+        APP=$(basename "$config" .sh)
+        reset_app_config
+        # shellcheck source=/dev/null
+        source "$config"
+        check_app_platform >/dev/null || continue
+        echo "  - ${APP}"
     done
 }
 
 update_all() {
     detect_platform
-    set_install_paths
 
     for f in "${APPS_DIR}"/*.sh; do
         APP=$(basename "$f" .sh)
@@ -345,6 +373,17 @@ update_all() {
         reset_app_config
         # shellcheck source=/dev/null
         source "$f"
+        # A package for a different platform cannot be updated here.
+        check_app_platform >/dev/null || continue
+        set_install_paths
+        if declare -f install_portable &>/dev/null; then
+            set_user_install_paths
+            [ -L "${INSTALL_BASE}/${PKG}" ] || continue
+            if [ "$EUID" -eq 0 ] && [ "$DRY_RUN" = false ]; then
+                log "Update ${APP} separately as your regular user."
+                continue
+            fi
+        fi
         if [ "$BACKEND" = nixos ]; then
             [ -L "${INSTALL_BASE}/${PKG}" ] || continue
             if [ "${VERSIONED:-true}" = true ] && ! declare -f get_latest &>/dev/null; then

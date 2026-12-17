@@ -23,6 +23,7 @@ let
       inherit version src;
       extraPkgs = pkgs: [ pkgs.libnotify pkgs.pcsclite ];
     };
+    boosteroid = import ./boosteroid.nix { inherit pkgs; };
     ferdium = pkgs.appimageTools.wrapType2 {
       pname = "ferdium";
       inherit version src;

@@ -1,9 +1,9 @@
 PKG=pritunl-client
+APP_BACKEND=nixos
 NIXOS_EXEC_FILE=pritunl-client
 NEEDS_DESKTOP=false
 
 url_linux_amd64() {
-    [ "$BACKEND" = nixos ] || die "Pritunl Client currently supports x86-64 NixOS in GetApps."
     [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){3}$ ]] || die "Invalid Pritunl Client version: $VERSION"
     echo "https://github.com/pritunl/pritunl-client/releases/download/${VERSION}/pritunl-client-${VERSION}-1-x86_64.pkg.tar.zst"
 }
