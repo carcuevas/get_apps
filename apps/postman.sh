@@ -4,8 +4,7 @@ ARCHIVE_FORMAT=tar.gz
 NEEDS_DESKTOP=true
 NEEDS_CHROME_SANDBOX=false
 
-# No reliable public API for latest version — use: getapp postman -v VERSION
-# Example: getapp postman -v 11.4.2
+# No reliable public API for the latest version. Run getapp install postman -v VERSION.
 
 url_linux_amd64() { echo "https://dl.pstmn.io/download/version/${VERSION}/linux64"; }
 # macOS: available at dl.pstmn.io — TODO

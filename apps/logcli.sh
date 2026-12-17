@@ -3,6 +3,8 @@ EXEC_FILE=logcli
 ARCHIVE_FORMAT=zip
 NEEDS_DESKTOP=false
 NEEDS_CHROME_SANDBOX=false
+NIXOS_EXEC_FILE=logcli
+NIXOS_ARM64=true
 
 get_latest() { gh_latest grafana loki; }
 

@@ -68,8 +68,11 @@ install_nixos() (
     trap 'rm -rf -- "$tmp_dir"' EXIT
     archive="${tmp_dir}/${url##*/}"
     download "$url" "$archive"
-    verify_pinned_download "$archive" "$url"
+    if declare -f verify_pinned_download &>/dev/null; then
+        verify_pinned_download "$archive" "$url"
+    fi
 
+    lock_user_package
     mkdir -p "$INSTALL_BASE" "$BIN_DIR"
     build_nixos_package "$archive" "$package_link"
 

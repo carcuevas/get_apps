@@ -11,10 +11,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 No build system. The main entry point is `getapp` at the repo root:
 
 ```bash
-sudo ./getapp terraform              # installs latest version automatically
-sudo ./getapp terraform -v 1.8.0    # installs a specific version
-./getapp list                        # list all available apps
-./getapp terraform --dry-run         # show what would happen, no changes made
+sudo ./getapp install terraform          # installs latest version automatically
+sudo ./getapp install terraform -v 1.8.0 # installs a specific version
+./getapp list                            # list all available apps
+./getapp install terraform --dry-run    # preview the install
 ```
 
 To lint:
@@ -74,4 +74,4 @@ apps/
 1. Create `apps/{name}.sh` — set the variables above, define `get_latest()` (or omit if version always required), define `url_linux_amd64()` and any other supported platform functions
 2. Add icon PNG to `lib/icons/{name}.png`
 3. Add a custom `.desktop` file to `lib/` if the generic template isn't sufficient
-4. Test: `./getapp {name} --dry-run`
+4. Test: `./getapp install {name} --dry-run`

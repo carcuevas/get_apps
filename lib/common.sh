@@ -94,6 +94,12 @@ extract_archive() {
 
 # ── Filesystem ────────────────────────────────────────────────────────────────
 
+lock_user_package() {
+    mkdir -p "${INSTALL_BASE}/.locks"
+    exec 9>"${INSTALL_BASE}/.locks/${PKG}"
+    flock -x 9
+}
+
 make_symlink() {
     local src="$1" dest="$2"
     [ "$DRY_RUN" = "true" ] && { dlog "Symlink: $dest → $src"; return; }
@@ -178,7 +184,7 @@ hashicorp_latest() {
 
 reset_app_config() {
     unset PKG EXEC_FILE ARCHIVE_FORMAT VERSIONED NEEDS_DESKTOP NEEDS_CHROME_SANDBOX
-    unset NIXOS_EXEC_FILE NIXOS_DESKTOP_FILE APP_BACKEND
+    unset NIXOS_EXEC_FILE NIXOS_DESKTOP_FILE NIXOS_ARM64 APP_BACKEND
     unset -f get_latest 2>/dev/null || true
     unset -f url_linux_amd64 url_linux_arm64 url_macos_amd64 url_macos_arm64 2>/dev/null || true
     unset -f post_extract post_install 2>/dev/null || true
@@ -189,9 +195,11 @@ reset_app_config() {
 # ── Main install orchestrator ─────────────────────────────────────────────────
 
 check_app_platform() {
-    if [ "$BACKEND" = nixos ] && { [ "$ARCH" != amd64 ] || [ -z "${NIXOS_EXEC_FILE:-}" ]; }; then
-        printf '%s\n' "${APP} has no GetApps package for NixOS/${ARCH} yet."
-        return 1
+    if [ "$BACKEND" = nixos ]; then
+        if [ -z "${NIXOS_EXEC_FILE:-}" ] || { [ "$ARCH" = arm64 ] && [ "${NIXOS_ARM64:-false}" != true ]; }; then
+            printf '%s\n' "${APP} has no GetApps package for NixOS/${ARCH} yet."
+            return 1
+        fi
     fi
     if [ "${APP_BACKEND:-$BACKEND}" != "$BACKEND" ] ||
         ! declare -f "url_${OS}_${ARCH}" &>/dev/null; then
@@ -216,7 +224,7 @@ install_app() {
 
     # If still no version and this app requires one, abort
     if [ -z "$VERSION" ] && [ "${VERSIONED:-true}" = "true" ]; then
-        die "${APP} requires a version. Use: getapp ${APP} -v VERSION"
+        die "${APP} requires a version. Run getapp ${SUBCOMMAND} ${APP} -v VERSION."
     fi
     [[ -z "$VERSION" || "$VERSION" =~ ^[[:alnum:]][[:alnum:].+_-]*$ ]] \
         || die "Invalid version: ${VERSION}"
@@ -330,6 +338,9 @@ install_app() {
         fi
         rm -rf "$TMP_EXTRACT"
     fi
+
+    # Keep older releases identifiable after an update moves the active link.
+    install -m 644 /dev/null "${DEST_DIR}/.getapp-installed"
 
     # Versioned symlink: /opt/terraform → /opt/terraform_1.8.0
     if [ "${VERSIONED:-true}" = "true" ] && [ -n "$VERSION" ]; then

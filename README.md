@@ -20,17 +20,17 @@ backend, and CPU architecture. The list comes from the local package definitions
 Scripts handle downloading, extracting, symlinking, and desktop integration automatically. Some auto-fetch the latest release — no version needed:
 
 ```bash
-sudo ./getapp bitwarden
-sudo ./getapp 1password
-sudo ./getapp logcli
+sudo ./getapp install bitwarden
+sudo ./getapp install 1password
+sudo ./getapp install logcli
 ```
 
-Others require a version string with `-v`:
+Use `-v` to select a specific version or to install an app that requires one:
 
 ```bash
-sudo ./getapp tidal -v 6.0.1
-sudo ./getapp terraform -v 1.8.0
-sudo ./getapp postman -v 11.0.0
+sudo ./getapp install tidal -v 6.0.1
+sudo ./getapp install terraform -v 1.8.0
+sudo ./getapp install postman -v 11.0.0
 ```
 
 Scripts install to `/opt/{app}` on Linux or `/usr/local/opt/{app}` on macOS, create a symlink in `/usr/local/bin`, and set up the desktop menu entry with icon on Linux. Don't forget to add `/usr/local/bin` to your PATH if it's not there already:
@@ -39,15 +39,35 @@ Scripts install to `/opt/{app}` on Linux or `/usr/local/opt/{app}` on macOS, cre
 export PATH=$PATH:/usr/local/bin   # add to ~/.bashrc or ~/.zshrc
 ```
 
+## Uninstall
+
+On NixOS, run these commands as the same regular user who installed the app.
+Use `sudo` for system-wide GetApps installations on other Linux distributions
+or macOS. Run the Boosteroid uninstall as your regular user on every distro.
+
+```bash
+./getapp uninstall terraform --dry-run
+./getapp uninstall terraform
+./getapp uninstall logcli
+```
+
+GetApps removes its package and launcher, along with any matching desktop entry
+and icon. On NixOS, removing the package link releases GetApps' garbage collection
+root. Nix can reclaim the store files once their other references are gone.
+User configuration and projects outside the installation directories stay in
+place. Boosteroid's portable release directories include its rollback copies
+and logs stored beside the binary. For native installations, uninstall also
+removes older versions that GetApps marked when installing them.
+
 ## NixOS
 
 On x86-64 NixOS, run GetApps as your regular user.
 
 ```bash
-./getapp ferdium -v 7.2.3
-./getapp winbox -v 4.5
-./getapp bitwarden
-./getapp 1password
+./getapp install ferdium -v 7.2.3
+./getapp install winbox -v 4.5
+./getapp install bitwarden
+./getapp install 1password
 ```
 
 GetApps downloads the upstream Ferdium AppImage or MikroTik ZIP, then passes that
@@ -55,6 +75,15 @@ file to Nix. Nix provides the AppImage runtime for Ferdium and patches WinBox to
 find its libraries. The NixOS installer checks SHA-256 for the two versions shown
 above. Other versions use the vendor HTTPS download and do not have a pinned
 checksum.
+
+Grafana LogCLI and HashiCorp Terraform support both x86-64 and ARM64 NixOS.
+Run these commands as your regular user to install the latest upstream releases.
+Use `-v VERSION` to select a specific release.
+
+```bash
+./getapp install logcli
+./getapp install terraform
+```
 
 Bitwarden uses the official GitHub release AppImage and verifies it against the
 release's SHA-256 digest. It requires `curl` and `jq`. 1Password uses the latest
@@ -72,7 +101,8 @@ launchers by name from a terminal. GetApps uses the
 flake reference to use your own pin.
 
 On NixOS, `getapp update` updates GetApps installs of Ferdium, Bitwarden,
-1Password, and Boosteroid. Use `getapp update APP` to update one of them.
+1Password, Boosteroid, LogCLI, and Terraform. Use `getapp update APP` to update
+one of them.
 WinBox version changes use `getapp update winbox -v VERSION`. Use `-v VERSION`
 to select a specific Bitwarden release. The NixOS 1Password installer always
 pulls the latest stable release.
@@ -84,7 +114,7 @@ official release and point the existing `pritunl-client.service` at its daemon.
 Run the following from the GetApps directory on the VPN workstation.
 
 ```bash
-./getapp pritunl-desktop -v 1.4.4823.50
+./getapp install pritunl-desktop -v 1.4.4823.50
 
 getapp_packages="${XDG_DATA_HOME:-$HOME/.local/share}/getapp/packages"
 pritunl_package="$(readlink -e -- "$getapp_packages/pritunl-desktop")" &&
@@ -99,10 +129,7 @@ tunnels. You can remove the old GetApps launcher and package link once the
 desktop client works. These paths do not contain VPN profiles.
 
 ```bash
-if [ "$(readlink -- "$HOME/.local/bin/pritunl-client")" = "$getapp_packages/pritunl-client/bin/pritunl-client" ]; then
-  unlink "$HOME/.local/bin/pritunl-client"
-  unlink "$getapp_packages/pritunl-client"
-fi
+./getapp uninstall pritunl-client
 ```
 
 #### CLI-only installation
@@ -112,7 +139,7 @@ GetApps verifies the archive's SHA-256 and builds the NixOS launchers as your
 regular user.
 
 ```bash
-./getapp pritunl-client -v 1.4.4823.50
+./getapp install pritunl-client -v 1.4.4823.50
 ```
 
 The workstation's NixOS VPN module defines `pritunl-client.service`. Add the
@@ -152,18 +179,12 @@ links after the CLI can read your profiles.
 ```bash
 pritunl_data="${XDG_DATA_HOME:-$HOME/.local/share}"
 pritunl_packages="$pritunl_data/getapp/packages"
-./getapp pritunl-client -v 1.4.4823.50 &&
+./getapp install pritunl-client -v 1.4.4823.50 &&
   pritunl_cli="$(readlink -e -- "$pritunl_packages/pritunl-client")" &&
   sudo nix-env --profile /nix/var/nix/profiles/pritunl-client --set "$pritunl_cli" &&
   sudo systemctl restart pritunl-client &&
   "$pritunl_cli/bin/pritunl-client" list -j &&
-  (
-    for link in "$HOME/.local/bin/pritunl-desktop" \
-      "$pritunl_data/applications/pritunl-desktop.desktop" \
-      "$pritunl_packages/pritunl-desktop"; do
-      if [ -L "$link" ]; then unlink "$link" || exit 1; fi
-    done
-  )
+  ./getapp uninstall pritunl-desktop
 ```
 
 Reinstall and enable [Pritunl Manager for Noctalia](../noctalia-pritunl-manager/README.md#install).
@@ -174,7 +195,7 @@ On x86-64 Linux, including NixOS, run these commands as your regular user.
 GetApps uses `wget`, GNU `tar` and coreutils, and `flock` from util-linux.
 
 ```bash
-./getapp boosteroid
+./getapp install boosteroid
 ./getapp update boosteroid
 ```
 
@@ -199,7 +220,7 @@ The active release is linked at
 an unchanged, intact release and atomically switch to a staged release after
 successful installation. Older release directories are kept under
 `boosteroid-releases` so they can be used after a rollback. On NixOS each
-release also keeps its own Nix GC root. Rerun `./getapp boosteroid` to refresh
+release also keeps its own Nix GC root. Rerun `./getapp install boosteroid` to refresh
 the launcher or rebuild the compatibility wrapper with a different
 `GETAPP_NIXPKGS` even when the vendor archive is unchanged.
 
@@ -208,7 +229,8 @@ the previous release.
 
 ```bash
 packages="${XDG_DATA_HOME:-$HOME/.local/share}/getapp/packages"
-flock "$packages/boosteroid-releases/.lock" bash -eu -c '
+mkdir -p "$packages/.locks"
+flock "$packages/.locks/boosteroid" bash -eu -c '
     current="$1/boosteroid"
     previous=$(readlink -e -- "$current/previous")
     stage=$(mktemp -d "$1/.boosteroid-rollback.XXXXXXXX")

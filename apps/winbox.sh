@@ -11,7 +11,7 @@ verify_pinned_download() {
     fi
 }
 
-# No API for latest WinBox version — use -v VERSION  e.g.: getapp winbox -v 4.1
+# No API for the latest WinBox version. Run getapp install winbox -v VERSION.
 # macOS build is a universal binary (Intel + Apple Silicon) distributed as a single DMG
 # Linux ARM64: MikroTik only ships x86_64, so we install that build and run it through box64
 

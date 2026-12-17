@@ -14,6 +14,16 @@ let
     path = /. + archive;
     name = builtins.baseNameOf archive;
   };
+  vendorCli = pname: executable: pkgs.stdenvNoCC.mkDerivation {
+    inherit pname version src;
+    nativeBuildInputs = [ pkgs.unzip ];
+    sourceRoot = ".";
+    installPhase = ''
+      runHook preInstall
+      install -Dm755 ${executable} "$out/bin/${pname}"
+      runHook postInstall
+    '';
+  };
   packages = {
     "1password" = pkgs._1password-gui.overrideAttrs (_: {
       inherit version src;
@@ -29,8 +39,10 @@ let
       inherit version src;
       extraPkgs = pkgs: [ pkgs.nss pkgs.alsa-lib ];
     };
+    logcli = vendorCli "logcli" "logcli-linux-${if pkgs.stdenv.hostPlatform.isAarch64 then "arm64" else "amd64"}";
     pritunl-client = import ./pritunl-client.nix { inherit pkgs version src; };
     pritunl-desktop = import ./pritunl-client.nix { inherit pkgs version src; desktop = true; };
+    terraform = vendorCli "terraform" "terraform";
     winbox = pkgs.winbox4.overrideAttrs (_: {
       inherit version src;
     });

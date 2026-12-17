@@ -73,11 +73,26 @@ check_list boosteroid 'pritunl-client|pritunl-desktop|slacky'
 TEST_DISTRO=nixos check_list pritunl-desktop 'postman|localsend|packer'
 TEST_DISTRO=nixos check_list boosteroid 'slacky'
 TEST_ARCH=aarch64 check_list slacky 'boosteroid|pritunl-desktop|postman'
-TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list '' 'boosteroid|winbox|pritunl-desktop|slacky'
+TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list terraform 'boosteroid|winbox|pritunl-desktop|slacky'
 TEST_OS=Darwin TEST_ARCH=arm64 check_list winbox 'boosteroid|brave|pritunl-client'
+
+for app in logcli terraform; do
+    TEST_DISTRO=nixos check_list "$app" 'postman|packer'
+done
+TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list logcli 'winbox|packer'
+
+TEST_DISTRO=nixos TEST_ARCH=aarch64 "$repo/getapp" install logcli -v 3.5.0 --dry-run |
+    grep -Fq 'https://github.com/grafana/loki/releases/download/v3.5.0/logcli-linux-arm64.zip'
+TEST_DISTRO=nixos TEST_ARCH=aarch64 "$repo/getapp" update terraform -v 1.8.0 --dry-run |
+    grep -Fq 'https://releases.hashicorp.com/terraform/1.8.0/terraform_1.8.0_linux_arm64.zip'
+expect_failure "$repo/getapp" install
+test "$("$repo/getapp" install terraform -v 1.8.0 --dry-run)" = \
+    "$("$repo/getapp" terraform -v 1.8.0 --dry-run)"
 
 if [ "$EUID" -eq 0 ]; then
     expect_failure "$repo/getapp" boosteroid
+    grep -Fq 'as your regular user' "$scratch/failure.log"
+    TEST_DISTRO=nixos expect_failure "$repo/getapp" uninstall terraform
     grep -Fq 'as your regular user' "$scratch/failure.log"
     test ! -e "$XDG_DATA_HOME"
     echo "Platform listing and root guard passed. Run as a regular user for install tests."
@@ -95,7 +110,7 @@ test ! -e "$XDG_DATA_HOME"
 
 cp "$pwd_binary" "$scratch/input/Boosteroid"
 tar -cf "$TEST_ARCHIVE" -C "$scratch/input" ./Boosteroid
-"$repo/getapp" boosteroid
+"$repo/getapp" install boosteroid
 first=$(readlink -- "$current")
 cmp "$pwd_binary" "$first/app/Boosteroid"
 test "$(cd / && "$launcher")" = "$first/app"
@@ -195,4 +210,73 @@ test ! -e "$scratch/store-payload/bstr_client.log"
 cmp "$touch_binary" "$new_nixos/app/Boosteroid"
 TEST_DISTRO=nixos "$repo/getapp" update boosteroid
 test "$(readlink -- "$current")" = "$new_nixos"
-echo "GetApps platform listing and Boosteroid install/update tests passed."
+
+TEST_DISTRO=nixos "$repo/getapp" uninstall boosteroid --dry-run > "$scratch/preview"
+grep -Fq "Remove ${current}-releases" "$scratch/preview"
+test -L "$current"
+test -d "${current}-releases"
+TEST_DISTRO=nixos "$repo/getapp" uninstall boosteroid
+test ! -L "$current"
+test ! -d "${current}-releases"
+test ! -L "$launcher"
+test ! -e "$desktop"
+test -x "$TEST_NIX_RUNTIME/bin/boosteroid"
+test -x "$scratch/store-payload/Boosteroid"
+
+packages="$XDG_DATA_HOME/getapp/packages"
+ln -s "$scratch/missing-nix-package" "$packages/terraform"
+ln -s "$packages/terraform/bin/terraform" "$HOME/.local/bin/terraform"
+mkdir -p "$HOME/projects/terraform"
+touch "$HOME/projects/terraform/main.tf"
+TEST_DISTRO=nixos "$repo/getapp" uninstall terraform --dry-run > "$scratch/preview"
+grep -Fq "Remove $packages/terraform" "$scratch/preview"
+test -L "$packages/terraform"
+test -L "$HOME/.local/bin/terraform"
+TEST_DISTRO=nixos "$repo/getapp" uninstall terraform
+test ! -L "$packages/terraform"
+test ! -L "$HOME/.local/bin/terraform"
+test -f "$HOME/projects/terraform/main.tf"
+
+ln -s "$TEST_NIX_RUNTIME" "$packages/logcli"
+ln -s "$pwd_binary" "$HOME/.local/bin/logcli"
+TEST_DISTRO=nixos "$repo/getapp" uninstall logcli
+test ! -L "$packages/logcli"
+test "$(readlink "$HOME/.local/bin/logcli")" = "$pwd_binary"
+TEST_DISTRO=nixos "$repo/getapp" uninstall logcli | grep -Fq 'No GetApps installation found'
+expect_failure "$repo/getapp" uninstall
+expect_failure "$repo/getapp" uninstall terraform -v 1.8.0
+
+ln -s "$TEST_NIX_RUNTIME" "$packages/pritunl-desktop"
+ln -s "$packages/pritunl-desktop/share/applications/pritunl-client-electron.desktop" \
+    "$XDG_DATA_HOME/applications/pritunl-desktop.desktop"
+TEST_DISTRO=nixos "$repo/getapp" uninstall pritunl-desktop
+test ! -L "$XDG_DATA_HOME/applications/pritunl-desktop.desktop"
+
+(
+    cd "$repo"
+    # shellcheck source=lib/common.sh
+    source lib/common.sh
+    # shellcheck source=lib/uninstall.sh
+    source lib/uninstall.sh
+    # shellcheck source=apps/code.sh
+    source apps/code.sh
+    OS=linux BACKEND=native APP=code DRY_RUN=false
+    INSTALL_BASE="$scratch/opt" BIN_DIR="$scratch/bin" DESKTOP_DIR="$scratch/desktops"
+    mkdir -p "$INSTALL_BASE"/{code_1.0,code_2.0,code_custom} "$BIN_DIR" "$DESKTOP_DIR"
+    touch "$INSTALL_BASE/code_1.0/.getapp-installed"
+    cp "$pwd_binary" "$INSTALL_BASE/code_custom/code"
+    ln -s "$INSTALL_BASE/code_2.0" "$INSTALL_BASE/code"
+    ln -s "$INSTALL_BASE/code/code" "$BIN_DIR/code"
+    LIB_DIR="$repo/lib"
+    cp "$LIB_DIR"/{code,visual-studio-code-url-handler}.desktop "$DESKTOP_DIR/"
+
+    uninstall_app
+    test ! -L "$BIN_DIR/code"
+    test ! -L "$INSTALL_BASE/code"
+    test ! -d "$INSTALL_BASE/code_1.0"
+    test ! -d "$INSTALL_BASE/code_2.0"
+    test -x "$INSTALL_BASE/code_custom/code"
+    test ! -e "$DESKTOP_DIR/code.desktop"
+    test ! -e "$DESKTOP_DIR/visual-studio-code-url-handler.desktop"
+)
+echo "GetApps platform, Boosteroid install/update, and uninstall tests passed."

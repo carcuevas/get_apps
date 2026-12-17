@@ -54,9 +54,8 @@ install_portable() (
     fi
 
     umask 077
+    lock_user_package
     mkdir -p "$releases" "$BIN_DIR" "$DESKTOP_DIR"
-    exec 9>"${releases}/.lock"
-    flock -x 9
 
     local release archive archive_hash executable_hash previous="" installed_backend=native
     local desktop_tmp=""

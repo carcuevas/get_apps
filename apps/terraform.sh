@@ -3,6 +3,8 @@ EXEC_FILE=terraform
 ARCHIVE_FORMAT=zip
 NEEDS_DESKTOP=false
 NEEDS_CHROME_SANDBOX=false
+NIXOS_EXEC_FILE=terraform
+NIXOS_ARM64=true
 
 get_latest() { hashicorp_latest terraform; }
 
