@@ -69,12 +69,14 @@ check_list() {
     fi
 }
 
-check_list boosteroid 'pritunl-client|pritunl-desktop|slacky'
+check_list boosteroid 'keepassxc|pritunl-client|pritunl-desktop|slacky'
 TEST_DISTRO=nixos check_list pritunl-desktop 'postman|localsend|packer'
 TEST_DISTRO=nixos check_list boosteroid 'slacky'
 TEST_ARCH=aarch64 check_list slacky 'boosteroid|pritunl-desktop|postman'
 TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list terraform 'boosteroid|winbox|pritunl-desktop|slacky'
-TEST_OS=Darwin TEST_ARCH=arm64 check_list winbox 'boosteroid|brave|pritunl-client'
+TEST_OS=Darwin TEST_ARCH=arm64 check_list winbox 'boosteroid|brave|keepassxc|pritunl-client'
+TEST_DISTRO=nixos check_list keepassxc ''
+TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list keepassxc ''
 
 for app in logcli terraform; do
     TEST_DISTRO=nixos check_list "$app" 'postman|packer'
@@ -82,17 +84,47 @@ done
 TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list logcli 'winbox|packer'
 
 TEST_DISTRO=nixos TEST_ARCH=aarch64 "$repo/getapp" install logcli -v 3.5.0 --dry-run |
-    grep -Fq 'https://github.com/grafana/loki/releases/download/v3.5.0/logcli-linux-arm64.zip'
+    grep -F 'https://github.com/grafana/loki/releases/download/v3.5.0/logcli-linux-arm64.zip' > /dev/null
 TEST_DISTRO=nixos TEST_ARCH=aarch64 "$repo/getapp" update terraform -v 1.8.0 --dry-run |
-    grep -Fq 'https://releases.hashicorp.com/terraform/1.8.0/terraform_1.8.0_linux_arm64.zip'
+    grep -F 'https://releases.hashicorp.com/terraform/1.8.0/terraform_1.8.0_linux_arm64.zip' > /dev/null
+for app in pritunl-client pritunl-desktop; do
+    preview=$(TEST_DISTRO=nixos "$repo/getapp" install "$app" -v 1.4.4823.50 --dry-run)
+    grep -Fq 'Set system profile /nix/var/nix/profiles/pritunl-client' <<< "$preview"
+done
+preview=$(TEST_DISTRO=nixos "$repo/getapp" update pritunl-client -v 1.4.4823.50 --dry-run)
+grep -Fq 'start or restart pritunl-client.service' <<< "$preview"
 expect_failure "$repo/getapp" install
 test "$("$repo/getapp" install terraform -v 1.8.0 --dry-run)" = \
     "$("$repo/getapp" terraform -v 1.8.0 --dry-run)"
+
+if command -v jq >/dev/null; then
+    cat > "$scratch/mock-bin/curl" <<'EOF'
+#!/usr/bin/env bash
+api=https://api.github.com/repos/keepassxreboot/keepassxc/releases
+[[ "${*: -1}" = "$api/latest" ]] || exit 1
+base=https://github.com/keepassxreboot/keepassxc/releases/download/2.8.0
+cat <<JSON
+{"tag_name":"2.8.0","draft":false,"prerelease":false,"assets":[
+  {"name":"KeePassXC-2.8.0-10-x86_64.AppImage","browser_download_url":"$base/KeePassXC-2.8.0-10-x86_64.AppImage"},
+  {"name":"KeePassXC-2.8.0-9-x86_64.AppImage","browser_download_url":"$base/KeePassXC-2.8.0-9-x86_64.AppImage"},
+  {"name":"KeePassXC-2.8.0-x86_64.AppImage","browser_download_url":"$base/KeePassXC-2.8.0-x86_64.AppImage"},
+  {"name":"KeePassXC-2.8.0-1-aarch64.AppImage","browser_download_url":"$base/KeePassXC-2.8.0-1-aarch64.AppImage"}
+]}
+JSON
+EOF
+    chmod +x "$scratch/mock-bin/curl"
+    TEST_DISTRO=nixos "$repo/getapp" install keepassxc --dry-run |
+        grep -F '/2.8.0/KeePassXC-2.8.0-10-x86_64.AppImage' > /dev/null
+    TEST_DISTRO=nixos TEST_ARCH=aarch64 "$repo/getapp" install keepassxc --dry-run |
+        grep -F '/2.8.0/KeePassXC-2.8.0-1-aarch64.AppImage' > /dev/null
+fi
 
 if [ "$EUID" -eq 0 ]; then
     expect_failure "$repo/getapp" boosteroid
     grep -Fq 'as your regular user' "$scratch/failure.log"
     TEST_DISTRO=nixos expect_failure "$repo/getapp" uninstall terraform
+    grep -Fq 'as your regular user' "$scratch/failure.log"
+    TEST_DISTRO=nixos expect_failure "$repo/getapp" update keepassxc
     grep -Fq 'as your regular user' "$scratch/failure.log"
     test ! -e "$XDG_DATA_HOME"
     echo "Platform listing and root guard passed. Run as a regular user for install tests."
@@ -242,7 +274,7 @@ ln -s "$pwd_binary" "$HOME/.local/bin/logcli"
 TEST_DISTRO=nixos "$repo/getapp" uninstall logcli
 test ! -L "$packages/logcli"
 test "$(readlink "$HOME/.local/bin/logcli")" = "$pwd_binary"
-TEST_DISTRO=nixos "$repo/getapp" uninstall logcli | grep -Fq 'No GetApps installation found'
+TEST_DISTRO=nixos "$repo/getapp" uninstall logcli | grep -F 'No GetApps installation found' > /dev/null
 expect_failure "$repo/getapp" uninstall
 expect_failure "$repo/getapp" uninstall terraform -v 1.8.0
 
@@ -279,4 +311,77 @@ test ! -L "$XDG_DATA_HOME/applications/pritunl-desktop.desktop"
     test ! -e "$DESKTOP_DIR/code.desktop"
     test ! -e "$DESKTOP_DIR/visual-studio-code-url-handler.desktop"
 )
-echo "GetApps platform, Boosteroid install/update, and uninstall tests passed."
+(
+    cd "$repo"
+    # shellcheck source=lib/common.sh
+    source lib/common.sh
+    # shellcheck source=lib/nixos.sh
+    source lib/nixos.sh
+    # shellcheck source=apps/pritunl-client.sh
+    source apps/pritunl-client.sh
+    DRY_RUN=false
+    built=/nix/store/fake-pritunl-client
+    profile=/nix/var/nix/profiles/pritunl-client
+    launcher="$scratch/pritunl-client"
+    loaded=loaded active=false profile_target='' valid_daemon=true starts=true
+    actions="$scratch/pritunl-actions"
+    : > "$actions"
+
+    readlink() {
+        case "$*" in
+            "-e -- $launcher") printf '%s\n' "$built" ;;
+            "-e -- $profile") [ -n "$profile_target" ] && printf '%s\n' "$profile_target" ;;
+            *) return 1 ;;
+        esac
+    }
+    test() {
+        if [ "$*" = "-x $built/bin/pritunl-client-service" ]; then
+            [ "$valid_daemon" = true ]
+        else
+            builtin test "$@"
+        fi
+    }
+    systemctl() {
+        case "$*" in
+            "show --property=LoadState --value pritunl-client.service")
+                printf '%s\n' "$loaded"
+                [ "$loaded" != not-found ]
+                ;;
+            "is-active --quiet pritunl-client.service") [ "$active" = true ] ;;
+            *) return 1 ;;
+        esac
+    }
+    sudo() {
+        case "$*" in
+            "nix-env --profile $profile --set $built") profile_target="$built" ;;
+            "systemctl restart pritunl-client.service"|"systemctl start pritunl-client.service") active="$starts" ;;
+            *) return 1 ;;
+        esac
+        printf '%s\n' "$*" >> "$actions"
+    }
+
+    loaded=not-found
+    post_install_nixos "$launcher"
+    test ! -s "$actions"
+    loaded=loaded
+    if (valid_daemon=false; post_install_nixos "$launcher") > "$scratch/pritunl-error" 2>&1; then
+        echo "Expected activation failure with a missing daemon" >&2
+        exit 1
+    fi
+    test ! -s "$actions"
+    post_install_nixos "$launcher"
+    grep -Fxq "nix-env --profile $profile --set $built" "$actions"
+    grep -Fxq 'systemctl restart pritunl-client.service' "$actions"
+    : > "$actions"
+    post_install_nixos "$launcher"
+    test ! -s "$actions"
+    active=false
+    post_install_nixos "$launcher"
+    test "$(cat "$actions")" = 'systemctl start pritunl-client.service'
+    if (active=false; starts=false; post_install_nixos "$launcher") > "$scratch/pritunl-error" 2>&1; then
+        echo "Expected activation failure when systemd skips the unit" >&2
+        exit 1
+    fi
+    grep -Fq 'pritunl-client.service is inactive' "$scratch/pritunl-error"
+)
+echo "GetApps platform, Boosteroid install/update, Pritunl activation, and uninstall tests passed."

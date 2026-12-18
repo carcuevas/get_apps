@@ -101,32 +101,59 @@ launchers by name from a terminal. GetApps uses the
 flake reference to use your own pin.
 
 On NixOS, `getapp update` updates GetApps installs of Ferdium, Bitwarden,
-1Password, Boosteroid, LogCLI, and Terraform. Use `getapp update APP` to update
-one of them.
+1Password, Boosteroid, KeePassXC, LogCLI, and Terraform. Use `getapp update APP`
+to update one of them.
 WinBox version changes use `getapp update winbox -v VERSION`. Use `-v VERSION`
 to select a specific Bitwarden release. The NixOS 1Password installer always
 pulls the latest stable release.
 
+### KeePassXC on NixOS
+
+On x86-64 or ARM64 NixOS, run these commands from the GetApps directory as
+your regular user.
+
+```bash
+./getapp install keepassxc
+./getapp update keepassxc
+```
+
+Install `curl`, `jq`, `gnupg` (2.4.1 or newer), and `util-linux` (for `flock`)
+in your user environment or via `environment.systemPackages`. GetApps uses
+Nix and the configured Nixpkgs input to build the AppImage compatibility
+environment. Open **KeePassXC** from the application menu or run
+`~/.local/bin/keepassxc`. In a Wayland session the launcher prefers native
+Wayland and lets Qt fall back to XWayland. It respects an explicit
+`QT_QPA_PLATFORM` setting. Hyprland can match the native app ID
+`org.keepassxc.KeePassXC` or the XWayland class `keepassxc`.
+
+GetApps selects the highest packaging revision in the latest stable GitHub
+release for your architecture. It requires the official detached OpenPGP
+signature and pins KeePassXC's primary signing fingerprint
+`BF5A669F2272CF4324C1FDA8CFB4C2166397D0D2`. It also checks the upstream
+`.DIGEST` sidecar and GitHub asset SHA-256 when published. Verification and
+the Nix build finish before the active package link changes. Settings and
+database files stay in their existing locations.
+[KeePassXC release verification](https://keepassxc.org/verifying-signatures/)
+
 ### Pritunl Client on NixOS
 
-For the graphical client on x86-64 NixOS, install Pritunl Desktop from the
-official release and point the existing `pritunl-client.service` at its daemon.
-Run the following from the GetApps directory on the VPN workstation.
+For the graphical client on x86-64 NixOS, run this from the GetApps directory
+on the VPN workstation as your regular user.
 
 ```bash
 ./getapp install pritunl-desktop -v 1.4.4823.50
-
-getapp_packages="${XDG_DATA_HOME:-$HOME/.local/share}/getapp/packages"
-pritunl_package="$(readlink -e -- "$getapp_packages/pritunl-desktop")" &&
-  sudo nix-env --profile /nix/var/nix/profiles/pritunl-client --set "$pritunl_package" &&
-  sudo systemctl restart pritunl-client
 ```
+
+The workstation's NixOS VPN module provides the system-wide
+`pritunl-client.service`. When the unit exists, GetApps uses `sudo` to point
+`/nix/var/nix/profiles/pritunl-client` at the verified package and activate
+the daemon. If the unit is missing, apply the VPN module on the workstation
+and rerun the same GetApps command.
 
 Open **Pritunl Client** in the application launcher, or run `pritunl-desktop`.
 On a first connection that requires device approval, the app displays the
-registration key on the profile. Restarting the daemon interrupts active Pritunl
-tunnels. You can remove the old GetApps launcher and package link once the
-desktop client works. These paths do not contain VPN profiles.
+registration key on the profile. You can remove the old GetApps launcher and
+package link once the desktop client works.
 
 ```bash
 ./getapp uninstall pritunl-client
@@ -142,33 +169,18 @@ regular user.
 ./getapp install pritunl-client -v 1.4.4823.50
 ```
 
-The workstation's NixOS VPN module defines `pritunl-client.service`. Add the
-built package to the root-owned profile that the service reads. From the
-GetApps directory:
-
-```bash
-pritunl_package="$(readlink -e -- "${XDG_DATA_HOME:-$HOME/.local/share}/getapp/packages/pritunl-client")" &&
-  sudo nix-env --profile /nix/var/nix/profiles/pritunl-client --set "$pritunl_package"
-```
-
-On the first install, apply the NixOS configuration to enable the service.
-From the `nixos-config` directory on `nixos-test`:
-
-```bash
-sudo nixos-rebuild switch --flake .#nixos-test
-```
-
-For updates, run `./getapp update pritunl-client -v VERSION`, refresh the
-root-owned profile using the command above, and run
-`sudo systemctl restart pritunl-client`. Restarting the daemon interrupts
-active Pritunl tunnels. Check the service and CLI with
-`systemctl is-active pritunl-client` and `pritunl-client list -j`.
+Update with `./getapp update pritunl-client -v VERSION` or
+`./getapp update pritunl-desktop -v VERSION`. Both packages use the same
+system profile. Changing the package in that profile restarts the daemon
+and interrupts active tunnels. Reinstalling the package already in use
+leaves a running daemon alone and starts it if it is stopped.
+Check the unit with `systemctl is-active pritunl-client.service` and the CLI
+with `pritunl-client list -j`.
 
 To pick up the OpenResolv fix, rebuild even if the version you installed is
 already `1.4.4823.50`. The updated package uses the host's OpenResolv settings
 and lets `wg-quick` update `/etc/resolv.conf` when the tunnel comes up or goes
-down. An existing `pritunl-client.service` only needs its package profile
-updated and the daemon restarted.
+down.
 
 #### Switch back from Pritunl Desktop
 
@@ -177,13 +189,8 @@ The commands install the CLI, repoint the daemon, and remove the GetApps desktop
 links after the CLI can read your profiles.
 
 ```bash
-pritunl_data="${XDG_DATA_HOME:-$HOME/.local/share}"
-pritunl_packages="$pritunl_data/getapp/packages"
 ./getapp install pritunl-client -v 1.4.4823.50 &&
-  pritunl_cli="$(readlink -e -- "$pritunl_packages/pritunl-client")" &&
-  sudo nix-env --profile /nix/var/nix/profiles/pritunl-client --set "$pritunl_cli" &&
-  sudo systemctl restart pritunl-client &&
-  "$pritunl_cli/bin/pritunl-client" list -j &&
+  ~/.local/bin/pritunl-client list -j &&
   ./getapp uninstall pritunl-desktop
 ```
 
@@ -280,6 +287,7 @@ Run the platform list and Boosteroid regression tests on x86-64 Linux with
 | Darktable          | ✅          | 🔜          | 🔜          | 🔜          |
 | Draw.io Desktop    | ✅          | 🔜          | 🔜          | 🔜          |
 | Ferdium            | ✅ AppImage | 🔜          | 🔜          | 🔜          |
+| KeePassXC          | ✅ NixOS    | ✅ NixOS    | —           | —           |
 | Logcli (Grafana)   | ✅          | ✅          | ✅          | ✅          |
 | Packer             | ✅          | ✅          | ✅          | ✅          |
 | Postman            | ✅          | 🔜          | 🔜          | 🔜          |

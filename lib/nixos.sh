@@ -44,9 +44,49 @@ build_nixos_package() {
         --out-link "$out_link"
 }
 
+activate_pritunl_service() {
+    local package_link="$1" profile=/nix/var/nix/profiles/pritunl-client
+    local service=pritunl-client.service package current load_state
+
+    if [ "$DRY_RUN" = true ]; then
+        dlog "Set system profile ${profile} and start or restart ${service} if the unit exists (sudo)."
+        return
+    fi
+
+    if ! load_state=$(systemctl show --property=LoadState --value "$service") && [ "$load_state" != not-found ]; then
+        die "Could not check the system unit ${service}."
+    fi
+    case "$load_state" in
+        not-found)
+            log "The NixOS VPN module must provide ${service}. Rerun this command after adding the unit."
+            return
+            ;;
+        loaded) ;;
+        *) die "Cannot activate ${service} (systemd load state: ${load_state})." ;;
+    esac
+
+    package=$(readlink -e -- "$package_link") || die "Could not resolve the built Pritunl package."
+    if [[ "$package" != /nix/store/* ]] || ! test -x "$package/bin/pritunl-client-service"; then
+        die "The built Pritunl package must contain an executable pritunl-client-service in the Nix store."
+    fi
+
+    current=$(readlink -e -- "$profile") || current=""
+    if [ "$current" != "$package" ]; then
+        log "Updating the system Pritunl profile and restarting ${service}. Active tunnels may disconnect."
+        sudo nix-env --profile "$profile" --set "$package" \
+            || die "Could not set the system Pritunl profile."
+        sudo systemctl restart "$service" || die "Could not restart ${service}."
+    elif ! systemctl is-active --quiet "$service"; then
+        sudo systemctl start "$service" || die "Could not start ${service}."
+    fi
+    systemctl is-active --quiet "$service" \
+        || die "${service} is inactive. Check sudo journalctl -u ${service} -b."
+    log "${service} is active."
+}
+
 install_nixos() (
     local url="$1" package_link="${INSTALL_BASE}/${PKG}"
-    local desktop_file="${DESKTOP_DIR}/${PKG}.desktop"
+    local desktop_file="${DESKTOP_DIR}/${NIXOS_DESKTOP_ID:-${PKG}.desktop}"
     local icon_dir="${DATA_HOME}/icons/hicolor/256x256/apps"
 
     if [ "$DRY_RUN" = true ]; then
@@ -56,6 +96,9 @@ install_nixos() (
         dlog "Launcher: ${BIN_DIR}/${PKG}"
         if [ "${NEEDS_DESKTOP:-false}" = true ]; then
             dlog "Desktop: ${desktop_file}"
+        fi
+        if declare -f post_install_nixos &>/dev/null; then
+            post_install_nixos "$package_link"
         fi
         return
     fi
@@ -87,4 +130,7 @@ install_nixos() (
         install -m 644 "${tmp_dir}/${PKG}.desktop" "$desktop_file"
     fi
     log "Installed ${APP} ${VERSION:-latest} for the current user."
+    if declare -f post_install_nixos &>/dev/null; then
+        post_install_nixos "$package_link"
+    fi
 )

@@ -22,3 +22,7 @@ verify_pinned_download() {
     [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || die "Invalid upstream Pritunl Client checksum."
     verify_sha256 "$archive" "${digest#sha256:}"
 }
+
+post_install_nixos() {
+    activate_pritunl_service "$1"
+}

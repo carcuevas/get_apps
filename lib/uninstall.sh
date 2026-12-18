@@ -14,7 +14,7 @@ remove_install_path() {
 }
 
 uninstall_user_package() {
-    local current="$1" launcher="$2" desktop="${DESKTOP_DIR}/${PKG}.desktop"
+    local current="$1" launcher="$2" desktop="${DESKTOP_DIR}/${NIXOS_DESKTOP_ID:-${PKG}.desktop}"
     local target desktop_target executable="${NIXOS_EXEC_FILE:-}"
 
     if [ "$portable" = true ]; then

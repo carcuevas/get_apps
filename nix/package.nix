@@ -39,6 +39,7 @@ let
       inherit version src;
       extraPkgs = pkgs: [ pkgs.nss pkgs.alsa-lib ];
     };
+    keepassxc = import ./keepassxc.nix { inherit pkgs version src; };
     logcli = vendorCli "logcli" "logcli-linux-${if pkgs.stdenv.hostPlatform.isAarch64 then "arm64" else "amd64"}";
     pritunl-client = import ./pritunl-client.nix { inherit pkgs version src; };
     pritunl-desktop = import ./pritunl-client.nix { inherit pkgs version src; desktop = true; };
