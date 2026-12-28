@@ -1,4 +1,4 @@
-{ pkgs, version, src }:
+{ pkgs, appimageEnv, version, src }:
 let
   pname = "keepassxc";
   desktopFile = "org.keepassxc.KeePassXC.desktop";
@@ -19,9 +19,8 @@ let
     exec "${contents}/usr/bin/keepassxc" "$@"
   '';
 in
-pkgs.appimageTools.wrapAppImage {
+appimageEnv {
   inherit pname version;
-  src = contents;
   runScript = toString launcher;
   extraInstallCommands = ''
     test -x ${contents}/usr/bin/keepassxc

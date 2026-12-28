@@ -25,6 +25,7 @@ let
     '';
   };
   isAppImage = pkgs.lib.hasSuffix ".AppImage" (builtins.baseNameOf archive);
+  appimageEnv = import ./appimage-env.nix { inherit pkgs; };
   # Run an unpacked vendor Electron build inside the same FHS environment
   # appimageTools gives AppImages. ARM64 vendors ship tarballs or .debs instead.
   electronDir = { pname, unpack, executable, extraPkgs }:
@@ -37,9 +38,8 @@ let
         test -x "$out/${executable}"
       '';
     in
-    pkgs.appimageTools.wrapAppImage {
+    appimageEnv {
       inherit pname version extraPkgs;
-      src = contents;
       runScript = "${contents}/${executable}";
     };
   packages = {
@@ -79,7 +79,7 @@ let
           executable = "opt/Ferdium/ferdium";
           inherit extraPkgs;
         };
-    keepassxc = import ./keepassxc.nix { inherit pkgs version src; };
+    keepassxc = import ./keepassxc.nix { inherit pkgs appimageEnv version src; };
     logcli = vendorCli "logcli" "logcli-linux-${if pkgs.stdenv.hostPlatform.isAarch64 then "arm64" else "amd64"}";
     pritunl-client = import ./pritunl-client.nix { inherit pkgs version src; };
     pritunl-desktop = import ./pritunl-client.nix { inherit pkgs version src; desktop = true; };
