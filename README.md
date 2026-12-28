@@ -78,9 +78,9 @@ checksum.
 
 ### ARM64 NixOS
 
-Ferdium, WinBox, Bitwarden, 1Password, LogCLI, Terraform, KeePassXC, and Slacky
-also install on ARM64 NixOS with the same commands. GetApps uses each vendor's
-ARM64 download.
+Ferdium, WinBox, Bitwarden, 1Password, LogCLI, Terraform, KeePassXC, Slacky, and
+Pritunl also install on ARM64 NixOS with the same commands. GetApps uses each
+vendor's ARM64 download where one exists.
 
 - **Bitwarden** uses the `arm64.tar.gz` release because there is no ARM64
   AppImage. It is checked against the GitHub release SHA-256.
@@ -90,6 +90,9 @@ ARM64 download.
 - **WinBox** has no ARM64 Linux build. GetApps runs the x86-64 binary through
   [box64](https://github.com/ptitSeb/box64) from Nixpkgs. Expect it to be
   slower than a native app.
+- **Pritunl** (`pritunl-client` and `pritunl-desktop`) has no ARM64 Linux build.
+  GetApps compiles the CLI and daemon natively from the official source tag. Only
+  version 1.4.4823.50 is supported, with pinned source and Go module checksums.
 
 Nix runs the Bitwarden and Ferdium Electron builds in the same FHS environment
 it uses for AppImages.
@@ -174,7 +177,7 @@ database files stay in their existing locations.
 
 ### Pritunl Client on NixOS
 
-For the graphical client on x86-64 NixOS, run this from the GetApps directory
+For the graphical client on x86-64 or ARM64 NixOS, run this from the GetApps directory
 on the VPN workstation as your regular user.
 
 ```bash
@@ -198,7 +201,8 @@ package link once the desktop client works.
 
 #### CLI-only installation
 
-Install the CLI and daemon from Pritunl's official GitHub release on x86-64.
+Install the CLI and daemon from Pritunl's official GitHub release on x86-64, or
+build them from the official source on ARM64.
 GetApps verifies the archive's SHA-256 and builds the NixOS launchers as your
 regular user.
 
@@ -328,8 +332,8 @@ Run the platform list and Boosteroid regression tests on x86-64 Linux with
 | Logcli (Grafana)   | ✅          | ✅          | ✅          | ✅          |
 | Packer             | ✅          | ✅          | ✅          | ✅          |
 | Postman            | ✅          | 🔜          | 🔜          | 🔜          |
-| Pritunl Client     | ✅ NixOS    | —           | —           | —           |
-| Pritunl Desktop    | ✅ NixOS    | —           | —           | —           |
+| Pritunl Client     | ✅ NixOS    | ✅ NixOS (source) | —           | —           |
+| Pritunl Desktop    | ✅ NixOS    | ✅ NixOS (source) | —           | —           |
 | Slacky (third-party Slack client) | — | ✅ AppImage, NixOS | — | —        |
 | Terraform          | ✅          | ✅          | ✅          | ✅          |
 | Tidal Hi-Fi        | ✅ AppImage | —           | —           | —           |

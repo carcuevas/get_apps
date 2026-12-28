@@ -1,5 +1,6 @@
 PKG=pritunl-desktop
 APP_BACKEND=nixos
+NIXOS_ARM64=true
 NIXOS_EXEC_FILE=pritunl-desktop
 NIXOS_DESKTOP_FILE=pritunl-client-electron.desktop
 NEEDS_DESKTOP=true
@@ -9,8 +10,16 @@ url_linux_amd64() {
     echo "https://github.com/pritunl/pritunl-client/releases/download/${VERSION}/pritunl-client-electron-${VERSION}-1-x86_64.pkg.tar.zst"
 }
 
+url_linux_arm64() {
+    pritunl_source_url
+}
+
 verify_pinned_download() {
     local archive="$1" digest
+    if [ "$ARCH" = arm64 ]; then
+        verify_pritunl_source "$archive"
+        return
+    fi
     if [ "$VERSION" = 1.4.4823.50 ]; then
         verify_sha256 "$archive" 202587fe4e8d06955bef9a663efaa2a4037aef8e6c74c38548e20388c520b800
         return

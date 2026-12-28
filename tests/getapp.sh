@@ -72,12 +72,12 @@ check_list() {
 check_list boosteroid 'keepassxc|pritunl-client|pritunl-desktop|slacky'
 TEST_DISTRO=nixos check_list pritunl-desktop 'postman|localsend|packer'
 TEST_DISTRO=nixos check_list boosteroid 'slacky'
-TEST_ARCH=aarch64 check_list slacky 'boosteroid|pritunl-desktop|postman'
-TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list terraform 'boosteroid|pritunl-client|pritunl-desktop'
-for app in 1password bitwarden ferdium winbox; do
+TEST_ARCH=aarch64 check_list slacky 'boosteroid|pritunl-client|pritunl-desktop|postman'
+TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list terraform 'boosteroid'
+for app in 1password bitwarden ferdium winbox pritunl-client pritunl-desktop; do
     TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list "$app" 'boosteroid'
 done
-TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list slacky 'boosteroid|pritunl-desktop'
+TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list slacky 'boosteroid'
 TEST_OS=Darwin TEST_ARCH=arm64 check_list winbox 'boosteroid|brave|keepassxc|pritunl-client'
 TEST_DISTRO=nixos check_list keepassxc ''
 TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list keepassxc ''
@@ -102,6 +102,11 @@ TEST_DISTRO=nixos TEST_ARCH=aarch64 "$repo/getapp" update terraform -v 1.8.0 --d
 for app in pritunl-client pritunl-desktop; do
     preview=$(TEST_DISTRO=nixos "$repo/getapp" install "$app" -v 1.4.4823.50 --dry-run)
     grep -Fq 'Set system profile /nix/var/nix/profiles/pritunl-client' <<< "$preview"
+    grep -Fq -- '-1-x86_64.pkg.tar.zst' <<< "$preview"
+    preview=$(TEST_DISTRO=nixos TEST_ARCH=aarch64 "$repo/getapp" install "$app" -v 1.4.4823.50 --dry-run)
+    grep -Fq 'https://github.com/pritunl/pritunl-client/archive/refs/tags/1.4.4823.50.tar.gz' <<< "$preview"
+    TEST_DISTRO=nixos TEST_ARCH=aarch64 expect_failure "$repo/getapp" install "$app" -v 1.4.4791.77 --dry-run
+    grep -Fq 'supports only version 1.4.4823.50' "$scratch/failure.log"
 done
 preview=$(TEST_DISTRO=nixos "$repo/getapp" update pritunl-client -v 1.4.4823.50 --dry-run)
 grep -Fq 'start or restart pritunl-client.service' <<< "$preview"

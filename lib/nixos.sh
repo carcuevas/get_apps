@@ -44,6 +44,19 @@ build_nixos_package() {
         --out-link "$out_link"
 }
 
+# Upstream publishes no ARM64 Linux binaries, so ARM64 builds the tagged source.
+# A new version needs its checksum here and its Go vendor hashes in
+# nix/pritunl-client.nix.
+pritunl_source_url() {
+    [ "$VERSION" = 1.4.4823.50 ] \
+        || die "ARM64 builds Pritunl from source and supports only version 1.4.4823.50."
+    echo "https://github.com/pritunl/pritunl-client/archive/refs/tags/${VERSION}.tar.gz"
+}
+
+verify_pritunl_source() {
+    verify_sha256 "$1" 3ee7df647cd9dd1690bdacc1a7d0d42f6f5034f62fcc2bb3b3d55d00f22806ce
+}
+
 activate_pritunl_service() {
     local package_link="$1" profile=/nix/var/nix/profiles/pritunl-client
     local service=pritunl-client.service package current load_state

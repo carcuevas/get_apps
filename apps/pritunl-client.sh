@@ -1,5 +1,6 @@
 PKG=pritunl-client
 APP_BACKEND=nixos
+NIXOS_ARM64=true
 NIXOS_EXEC_FILE=pritunl-client
 NEEDS_DESKTOP=false
 
@@ -8,8 +9,16 @@ url_linux_amd64() {
     echo "https://github.com/pritunl/pritunl-client/releases/download/${VERSION}/pritunl-client-${VERSION}-1-x86_64.pkg.tar.zst"
 }
 
+url_linux_arm64() {
+    pritunl_source_url
+}
+
 verify_pinned_download() {
     local archive="$1" digest
+    if [ "$ARCH" = arm64 ]; then
+        verify_pritunl_source "$archive"
+        return
+    fi
     if [ "$VERSION" = 1.4.4823.50 ]; then
         verify_sha256 "$archive" 53aedbf9e68542481b957fe54780c2b56a600001ce6511d42de21e651ec4410a
         return
