@@ -4,6 +4,7 @@ ARCHIVE_FORMAT=zip
 NEEDS_DESKTOP=true
 NEEDS_CHROME_SANDBOX=false
 NIXOS_EXEC_FILE=WinBox
+NIXOS_ARM64=true
 
 verify_pinned_download() {
     if [ "$VERSION" = 4.5 ]; then

@@ -4,11 +4,14 @@ ARCHIVE_FORMAT=appimage   # default for amd64; arm64 URL ends in .deb and is aut
 NEEDS_DESKTOP=true
 NEEDS_CHROME_SANDBOX=true # only present in the arm64 .deb layout; skipped for the amd64 AppImage
 NIXOS_EXEC_FILE=ferdium
+NIXOS_ARM64=true
 
 verify_pinned_download() {
-    if [ "$VERSION" = 7.2.3 ]; then
-        verify_sha256 "$1" 84775fd48a66ecf36457bec63ed7146f34314fe795075f75b9682e81109ee97b
-    fi
+    [ "$VERSION" = 7.2.3 ] || return 0
+    case "${1##*/}" in
+        *-x86_64.AppImage) verify_sha256 "$1" 84775fd48a66ecf36457bec63ed7146f34314fe795075f75b9682e81109ee97b ;;
+        *-arm64.deb)       verify_sha256 "$1" e979ee4aa1ce2710144531967e2e10501bf889cb4b9a3789028cab3e0fa8f818 ;;
+    esac
 }
 
 get_latest() { gh_latest ferdium ferdium-app; }

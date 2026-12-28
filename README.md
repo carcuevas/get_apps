@@ -76,6 +76,24 @@ find its libraries. The NixOS installer checks SHA-256 for the two versions show
 above. Other versions use the vendor HTTPS download and do not have a pinned
 checksum.
 
+### ARM64 NixOS
+
+Ferdium, WinBox, Bitwarden, 1Password, LogCLI, Terraform, KeePassXC, and Slacky
+also install on ARM64 NixOS with the same commands. GetApps uses each vendor's
+ARM64 download.
+
+- **Bitwarden** uses the `arm64.tar.gz` release because there is no ARM64
+  AppImage. It is checked against the GitHub release SHA-256.
+- **Ferdium** uses the `arm64.deb` release. The pinned SHA-256 covers 7.2.3.
+- **1Password** uses the latest stable `aarch64` archive, verified with the
+  same GnuPG signature check as x86-64.
+- **WinBox** has no ARM64 Linux build. GetApps runs the x86-64 binary through
+  [box64](https://github.com/ptitSeb/box64) from Nixpkgs. Expect it to be
+  slower than a native app.
+
+Nix runs the Bitwarden and Ferdium Electron builds in the same FHS environment
+it uses for AppImages.
+
 Grafana LogCLI and HashiCorp Terraform support both x86-64 and ARM64 NixOS.
 Run these commands as your regular user to install the latest upstream releases.
 Use `-v VERSION` to select a specific release.
@@ -299,13 +317,13 @@ Run the platform list and Boosteroid regression tests on x86-64 Linux with
 
 | Application        | Linux AMD64 | Linux ARM64 | macOS AMD64 | macOS ARM64 |
 |--------------------|:-----------:|:-----------:|:-----------:|:-----------:|
-| 1Password          | ✅          | 🔜          | 🔜          | 🔜          |
+| 1Password          | ✅          | ✅ NixOS    | 🔜          | 🔜          |
 | Bitwarden          | ✅          | ✅          | 🔜          | 🔜          |
 | Boosteroid         | ✅ Portable | —           | —           | —           |
 | Brave              | ✅          | 🔜          | 🔜          | 🔜          |
 | Darktable          | ✅          | 🔜          | 🔜          | 🔜          |
 | Draw.io Desktop    | ✅          | 🔜          | 🔜          | 🔜          |
-| Ferdium            | ✅ AppImage | 🔜          | 🔜          | 🔜          |
+| Ferdium            | ✅ AppImage | ✅ deb      | 🔜          | 🔜          |
 | KeePassXC          | ✅ NixOS    | ✅ NixOS    | —           | —           |
 | Logcli (Grafana)   | ✅          | ✅          | ✅          | ✅          |
 | Packer             | ✅          | ✅          | ✅          | ✅          |
@@ -320,4 +338,4 @@ Run the platform list and Boosteroid regression tests on x86-64 Linux with
 
 ✅ = working · 🔜 = planned · — = not available from vendor  
 † WinBox macOS is a universal binary (Intel + Apple Silicon) in a single DMG  
-‡ WinBox Linux ARM64 runs the x86_64 build through [box64](https://github.com/ptitSeb/box64), installed from your distro's repos (pacman/apt/dnf)
+‡ WinBox Linux ARM64 runs the x86_64 build through [box64](https://github.com/ptitSeb/box64), installed from your distro's repos (pacman/apt/dnf) or from Nixpkgs on NixOS

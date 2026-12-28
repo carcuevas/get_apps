@@ -73,7 +73,10 @@ check_list boosteroid 'keepassxc|pritunl-client|pritunl-desktop|slacky'
 TEST_DISTRO=nixos check_list pritunl-desktop 'postman|localsend|packer'
 TEST_DISTRO=nixos check_list boosteroid 'slacky'
 TEST_ARCH=aarch64 check_list slacky 'boosteroid|pritunl-desktop|postman'
-TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list terraform 'boosteroid|winbox|pritunl-desktop'
+TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list terraform 'boosteroid|pritunl-client|pritunl-desktop'
+for app in 1password bitwarden ferdium winbox; do
+    TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list "$app" 'boosteroid'
+done
 TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list slacky 'boosteroid|pritunl-desktop'
 TEST_OS=Darwin TEST_ARCH=arm64 check_list winbox 'boosteroid|brave|keepassxc|pritunl-client'
 TEST_DISTRO=nixos check_list keepassxc ''
@@ -82,12 +85,18 @@ TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list keepassxc ''
 for app in logcli terraform; do
     TEST_DISTRO=nixos check_list "$app" 'postman|packer'
 done
-TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list logcli 'winbox|packer'
+TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list logcli 'packer'
 
 TEST_DISTRO=nixos TEST_ARCH=aarch64 "$repo/getapp" install logcli -v 3.5.0 --dry-run |
     grep -F 'https://github.com/grafana/loki/releases/download/v3.5.0/logcli-linux-arm64.zip' > /dev/null
 TEST_DISTRO=nixos TEST_ARCH=aarch64 "$repo/getapp" install slacky -v 1.2.0 --dry-run |
     grep -F 'https://github.com/andirsun/Slacky/releases/download/v1.2.0/Slacky-1.2.0-arm64.AppImage' > /dev/null
+TEST_DISTRO=nixos TEST_ARCH=aarch64 "$repo/getapp" install ferdium -v 7.2.3 --dry-run |
+    grep -F 'https://github.com/ferdium/ferdium-app/releases/download/v7.2.3/Ferdium-linux-7.2.3-arm64.deb' > /dev/null
+TEST_DISTRO=nixos TEST_ARCH=aarch64 "$repo/getapp" install winbox -v 4.5 --dry-run |
+    grep -F 'https://download.mikrotik.com/routeros/winbox/4.5/WinBox_Linux.zip' > /dev/null
+TEST_DISTRO=nixos TEST_ARCH=aarch64 "$repo/getapp" install 1password --dry-run |
+    grep -F 'https://downloads.1password.com/linux/tar/stable/aarch64/1password-latest.tar.gz' > /dev/null
 TEST_DISTRO=nixos TEST_ARCH=aarch64 "$repo/getapp" update terraform -v 1.8.0 --dry-run |
     grep -F 'https://releases.hashicorp.com/terraform/1.8.0/terraform_1.8.0_linux_arm64.zip' > /dev/null
 for app in pritunl-client pritunl-desktop; do

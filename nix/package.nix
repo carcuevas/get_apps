@@ -24,21 +24,61 @@ let
       runHook postInstall
     '';
   };
+  isAppImage = pkgs.lib.hasSuffix ".AppImage" (builtins.baseNameOf archive);
+  # Run an unpacked vendor Electron build inside the same FHS environment
+  # appimageTools gives AppImages. ARM64 vendors ship tarballs or .debs instead.
+  electronDir = { pname, unpack, executable, extraPkgs }:
+    let
+      contents = pkgs.runCommand "${pname}-${version}-contents" {
+        nativeBuildInputs = [ pkgs.dpkg ];
+      } ''
+        mkdir -p "$out"
+        ${unpack}
+        test -x "$out/${executable}"
+      '';
+    in
+    pkgs.appimageTools.wrapAppImage {
+      inherit pname version extraPkgs;
+      src = contents;
+      runScript = "${contents}/${executable}";
+    };
   packages = {
     "1password" = pkgs._1password-gui.overrideAttrs (_: {
       inherit version src;
     });
-    bitwarden = pkgs.appimageTools.wrapType2 {
-      pname = "bitwarden";
-      inherit version src;
-      extraPkgs = pkgs: [ pkgs.libnotify pkgs.pcsclite ];
-    };
+    bitwarden =
+      let extraPkgs = pkgs: [ pkgs.libnotify pkgs.pcsclite ];
+      in
+      if isAppImage then
+        pkgs.appimageTools.wrapType2 {
+          pname = "bitwarden";
+          inherit version src extraPkgs;
+        }
+      else
+        # ARM64: the release tarball unpacks flat with the binary at the top.
+        electronDir {
+          pname = "bitwarden";
+          unpack = ''tar -xzf ${src} -C "$out"'';
+          executable = "bitwarden";
+          inherit extraPkgs;
+        };
     boosteroid = import ./boosteroid.nix { inherit pkgs; };
-    ferdium = pkgs.appimageTools.wrapType2 {
-      pname = "ferdium";
-      inherit version src;
-      extraPkgs = pkgs: [ pkgs.nss pkgs.alsa-lib ];
-    };
+    ferdium =
+      let extraPkgs = pkgs: [ pkgs.nss pkgs.alsa-lib ];
+      in
+      if isAppImage then
+        pkgs.appimageTools.wrapType2 {
+          pname = "ferdium";
+          inherit version src extraPkgs;
+        }
+      else
+        # ARM64: only a .deb is published; the app lives under /opt/Ferdium.
+        electronDir {
+          pname = "ferdium";
+          unpack = ''dpkg-deb -x ${src} "$out"'';
+          executable = "opt/Ferdium/ferdium";
+          inherit extraPkgs;
+        };
     keepassxc = import ./keepassxc.nix { inherit pkgs version src; };
     logcli = vendorCli "logcli" "logcli-linux-${if pkgs.stdenv.hostPlatform.isAarch64 then "arm64" else "amd64"}";
     pritunl-client = import ./pritunl-client.nix { inherit pkgs version src; };
@@ -50,9 +90,13 @@ let
       extraPkgs = pkgs: [ pkgs.nss pkgs.alsa-lib pkgs.libnotify pkgs.libsecret ];
     };
     terraform = vendorCli "terraform" "terraform";
-    winbox = pkgs.winbox4.overrideAttrs (_: {
-      inherit version src;
-    });
+    winbox =
+      if pkgs.stdenv.hostPlatform.isAarch64 then
+        import ./winbox-box64.nix { inherit pkgs version src; }
+      else
+        pkgs.winbox4.overrideAttrs (_: {
+          inherit version src;
+        });
   };
 in
 packages.${app}

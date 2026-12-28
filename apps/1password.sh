@@ -5,6 +5,7 @@ VERSIONED=false      # URL always fetches latest; no version pinning supported
 NEEDS_DESKTOP=true
 NEEDS_CHROME_SANDBOX=true
 NIXOS_EXEC_FILE=1password
+NIXOS_ARM64=true
 
 # No get_latest — URL is always the latest build
 url_linux_amd64() {
@@ -15,7 +16,14 @@ url_linux_amd64() {
         echo "https://downloads.1password.com/linux/tar/beta/x86_64/1password-latest.tar.gz"
     fi
 }
-url_linux_arm64() { echo "https://downloads.1password.com/linux/tar/beta/aarch64/1password-latest.tar.gz"; }
+url_linux_arm64() {
+    if [ "$BACKEND" = nixos ]; then
+        [ -z "$VERSION" ] || die "GetApps installs the latest stable 1Password on NixOS. Omit -v."
+        echo "https://downloads.1password.com/linux/tar/stable/aarch64/1password-latest.tar.gz"
+    else
+        echo "https://downloads.1password.com/linux/tar/beta/aarch64/1password-latest.tar.gz"
+    fi
+}
 # macOS: pkg/zip installer — TODO
 
 verify_pinned_download() {
