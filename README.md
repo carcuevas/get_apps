@@ -101,11 +101,30 @@ launchers by name from a terminal. GetApps uses the
 flake reference to use your own pin.
 
 On NixOS, `getapp update` updates GetApps installs of Ferdium, Bitwarden,
-1Password, Boosteroid, KeePassXC, LogCLI, and Terraform. Use `getapp update APP`
+1Password, Boosteroid, KeePassXC, LogCLI, Slacky, and Terraform. Use `getapp update APP`
 to update one of them.
 WinBox version changes use `getapp update winbox -v VERSION`. Use `-v VERSION`
 to select a specific Bitwarden release. The NixOS 1Password installer always
 pulls the latest stable release.
+
+### Slacky on NixOS (ARM64)
+
+Slack publishes no Linux ARM64 client. [Slacky](https://github.com/andirsun/Slacky)
+is a third-party Electron wrapper around the Slack web app that ships an ARM64
+AppImage. On ARM64 NixOS, run this as your regular user:
+
+```bash
+./getapp install slacky
+./getapp update slacky
+```
+
+GetApps downloads the AppImage from the Slacky GitHub release and checks it
+against the SHA-256 digest GitHub records for that asset (requires `curl` and
+`jq`). Nix wraps it with `appimageTools`. Open **Slacky** from the application
+menu or run `~/.local/bin/slacky`. The desktop entry registers the `slack://`
+URL handler so workspace sign-in links open in Slacky. Use `-v VERSION` to
+select a specific release. Slacky has no x86-64 build. Use the official Slack
+client on x86-64.
 
 ### KeePassXC on NixOS
 
@@ -293,7 +312,7 @@ Run the platform list and Boosteroid regression tests on x86-64 Linux with
 | Postman            | ✅          | 🔜          | 🔜          | 🔜          |
 | Pritunl Client     | ✅ NixOS    | —           | —           | —           |
 | Pritunl Desktop    | ✅ NixOS    | —           | —           | —           |
-| Slacky (third-party Slack client) | — | ✅ AppImage | —        | —           |
+| Slacky (third-party Slack client) | — | ✅ AppImage, NixOS | — | —        |
 | Terraform          | ✅          | ✅          | ✅          | ✅          |
 | Tidal Hi-Fi        | ✅ AppImage | —           | —           | —           |
 | VS Code            | ✅          | 🔜          | 🔜          | 🔜          |

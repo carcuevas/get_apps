@@ -43,6 +43,12 @@ let
     logcli = vendorCli "logcli" "logcli-linux-${if pkgs.stdenv.hostPlatform.isAarch64 then "arm64" else "amd64"}";
     pritunl-client = import ./pritunl-client.nix { inherit pkgs version src; };
     pritunl-desktop = import ./pritunl-client.nix { inherit pkgs version src; desktop = true; };
+    # Third-party Electron Slack client; upstream only publishes an ARM64 AppImage.
+    slacky = pkgs.appimageTools.wrapType2 {
+      pname = "slacky";
+      inherit version src;
+      extraPkgs = pkgs: [ pkgs.nss pkgs.alsa-lib pkgs.libnotify pkgs.libsecret ];
+    };
     terraform = vendorCli "terraform" "terraform";
     winbox = pkgs.winbox4.overrideAttrs (_: {
       inherit version src;

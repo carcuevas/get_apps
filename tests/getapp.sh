@@ -73,7 +73,8 @@ check_list boosteroid 'keepassxc|pritunl-client|pritunl-desktop|slacky'
 TEST_DISTRO=nixos check_list pritunl-desktop 'postman|localsend|packer'
 TEST_DISTRO=nixos check_list boosteroid 'slacky'
 TEST_ARCH=aarch64 check_list slacky 'boosteroid|pritunl-desktop|postman'
-TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list terraform 'boosteroid|winbox|pritunl-desktop|slacky'
+TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list terraform 'boosteroid|winbox|pritunl-desktop'
+TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list slacky 'boosteroid|pritunl-desktop'
 TEST_OS=Darwin TEST_ARCH=arm64 check_list winbox 'boosteroid|brave|keepassxc|pritunl-client'
 TEST_DISTRO=nixos check_list keepassxc ''
 TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list keepassxc ''
@@ -85,6 +86,8 @@ TEST_DISTRO=nixos TEST_ARCH=aarch64 check_list logcli 'winbox|packer'
 
 TEST_DISTRO=nixos TEST_ARCH=aarch64 "$repo/getapp" install logcli -v 3.5.0 --dry-run |
     grep -F 'https://github.com/grafana/loki/releases/download/v3.5.0/logcli-linux-arm64.zip' > /dev/null
+TEST_DISTRO=nixos TEST_ARCH=aarch64 "$repo/getapp" install slacky -v 1.2.0 --dry-run |
+    grep -F 'https://github.com/andirsun/Slacky/releases/download/v1.2.0/Slacky-1.2.0-arm64.AppImage' > /dev/null
 TEST_DISTRO=nixos TEST_ARCH=aarch64 "$repo/getapp" update terraform -v 1.8.0 --dry-run |
     grep -F 'https://releases.hashicorp.com/terraform/1.8.0/terraform_1.8.0_linux_arm64.zip' > /dev/null
 for app in pritunl-client pritunl-desktop; do
