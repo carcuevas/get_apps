@@ -87,9 +87,8 @@ vendor's ARM64 download where one exists.
 - **Ferdium** uses the `arm64.deb` release. The pinned SHA-256 covers 7.2.3.
 - **1Password** uses the latest stable `aarch64` archive, verified with the
   same GnuPG signature check as x86-64.
-- **WinBox** has no ARM64 Linux build. GetApps runs the x86-64 binary through
-  [box64](https://github.com/ptitSeb/box64) from Nixpkgs. Expect it to be
-  slower than a native app.
+- **WinBox** has no ARM64 Linux build and runs through FEX. See
+  [WinBox on ARM64 Linux](#winbox-on-arm64-linux).
 - **Pritunl** (`pritunl-client` and `pritunl-desktop`) has no ARM64 Linux build.
   GetApps compiles the CLI and daemon natively from the official source tag. Only
   version 1.4.4823.50 is supported, with pinned source and Go module checksums.
@@ -127,6 +126,30 @@ to update one of them.
 WinBox version changes use `getapp update winbox -v VERSION`. Use `-v VERSION`
 to select a specific Bitwarden release. The NixOS 1Password installer always
 pulls the latest stable release.
+
+### WinBox on ARM64 Linux
+
+MikroTik publishes WinBox for Linux only as x86-64. On every ARM64 distro,
+including NixOS, GetApps installs that build for the current user and runs it
+through [FEX](https://fex-emu.com). Install FEX and `unzip` first, then run this as
+your regular user, without `sudo`:
+
+```bash
+./getapp install winbox -v 4.5
+```
+
+This creates:
+
+- `~/bin/winbox_4.5`, with the contents of MikroTik's ZIP
+- `~/bin/winbox`, a symlink to the installed version
+- `~/.local/share/applications/winbox.desktop`, which starts WinBox with FEX
+- `~/.local/bin/winbox`, a terminal launcher
+
+GetApps uses `/run/current-system/sw/bin/FEX` when it exists and otherwise looks
+for `FEX` in your `PATH`. Installing over an existing `~/bin/winbox_VERSION`
+replaces the vendor files in it, and GetApps manages that directory from then on.
+On distros other than NixOS, remove an older box64 install from `/opt` with
+`sudo ./getapp uninstall winbox`.
 
 ### Slacky on NixOS (ARM64)
 
@@ -342,4 +365,4 @@ Run the platform list and Boosteroid regression tests on x86-64 Linux with
 
 ✅ = working · 🔜 = planned · — = not available from vendor  
 † WinBox macOS is a universal binary (Intel + Apple Silicon) in a single DMG  
-‡ WinBox Linux ARM64 runs the x86_64 build through [box64](https://github.com/ptitSeb/box64), installed from your distro's repos (pacman/apt/dnf) or from Nixpkgs on NixOS
+‡ WinBox Linux ARM64 runs the x86_64 build through [FEX](https://fex-emu.com), which you install separately. See [WinBox on ARM64 Linux](#winbox-on-arm64-linux)

@@ -35,6 +35,10 @@ EOF
 cat > "$scratch/mock-bin/wget" <<'EOF'
 #!/usr/bin/env bash
 set -eu
+if [[ "${*: -1}" = https://download.mikrotik.com/routeros/winbox/*/WinBox_Linux.zip ]]; then
+    cp -- "$TEST_WINBOX_ZIP" "${*: -2:1}"
+    exit
+fi
 [[ "$#" -eq 5 && "$2" = -O && "$4" = -- &&
     "$5" = https://boosteroid.com/linux/installer/boosteroid_portable.tar ]] || exit 1
 cp -- "$TEST_ARCHIVE" "$3"
@@ -146,6 +150,61 @@ if [ "$EUID" -eq 0 ]; then
     test ! -e "$XDG_DATA_HOME"
     echo "Platform listing and root guard passed. Run as a regular user for install tests."
     exit 0
+fi
+
+# WinBox on ARM64 Linux: the same per-user FEX install on every distro.
+if command -v python3 >/dev/null && command -v unzip >/dev/null; then
+    export TEST_WINBOX_ZIP="$scratch/winbox.zip"
+    mkdir -p "$scratch/winbox/assets/img"
+    printf '#!/bin/sh\necho "WinBox $*"\n' > "$scratch/winbox/WinBox"
+    touch "$scratch/winbox/assets/img/winbox.png"
+    (cd "$scratch/winbox" && python3 -m zipfile -c "$TEST_WINBOX_ZIP" WinBox assets)
+    winbox="$HOME/bin/winbox"
+    winbox_launcher="$HOME/.local/bin/winbox"
+    winbox_desktop="$XDG_DATA_HOME/applications/winbox.desktop"
+    winbox_record="$XDG_DATA_HOME/getapp/packages/winbox"
+    export TEST_ARCH=aarch64
+    if [ ! -x /run/current-system/sw/bin/FEX ] && ! type -P FEX FEXInterpreter >/dev/null; then
+        expect_failure "$repo/getapp" install winbox -v 4.4
+        grep -Fq 'needs FEX' "$scratch/failure.log"
+    fi
+    printf '#!/bin/sh\nexec "$@"\n' > "$scratch/mock-bin/FEX"
+    chmod +x "$scratch/mock-bin/FEX"
+    expect_failure "$repo/getapp" install winbox -v 4.5
+    grep -Fq 'SHA-256 mismatch' "$scratch/failure.log"
+    test ! -e "$HOME/bin"
+
+    for distro in native nixos; do
+        export TEST_DISTRO="$distro"
+        # Leftovers of a box64 install, and a version installed by hand.
+        mkdir -p "$HOME/.local/bin" "${winbox_record%/*}" "${winbox}_4.0"
+        ln -s "$scratch/missing-nix-package" "$winbox_record"
+        ln -s "$winbox_record/bin/WinBox" "$winbox_launcher"
+
+        "$repo/getapp" install winbox -v 4.3
+        "$repo/getapp" update winbox -v 4.4
+        test "$(readlink "$winbox")" = "${winbox}_4.4"
+        test -x "$winbox/WinBox"
+        test ! -L "$winbox_launcher"
+        grep -Fq "/FEX\" \"$winbox/WinBox\"" "$winbox_desktop"
+        grep -Fxq "Path=$winbox" "$winbox_desktop"
+        test -f "$(sed -n 's/^Icon=//p' "$winbox_desktop")"
+        if [ ! -x /run/current-system/sw/bin/FEX ]; then
+            test "$("$winbox_launcher" "two words")" = 'WinBox two words'
+        fi
+
+        "$repo/getapp" uninstall winbox --dry-run > /dev/null
+        test -x "$winbox/WinBox"
+        "$repo/getapp" uninstall winbox
+        for path in "$winbox" "${winbox}_4.3" "${winbox}_4.4" "$winbox_launcher" \
+            "$winbox_desktop" "$winbox_record"; do
+            test ! -e "$path"
+            test ! -L "$path"
+        done
+        test -d "${winbox}_4.0"
+    done
+    export TEST_ARCH=x86_64 TEST_DISTRO=native
+    rm -r "$HOME" "$XDG_DATA_HOME"
 fi
 
 current="$XDG_DATA_HOME/getapp/packages/boosteroid"

@@ -119,7 +119,17 @@ uninstall_app() (
         set_user_install_paths
     fi
 
-    if [ "$BACKEND" = nixos ] || [ "$portable" = true ]; then
+    # Root on a regular distro can only mean an older install under /opt.
+    if has_linux_arm64_installer && { [ "$BACKEND" = nixos ] || [ "$EUID" -ne 0 ]; }; then
+        set_user_install_paths
+        if [ "$DRY_RUN" = false ]; then
+            [ "$EUID" -ne 0 ] || die "Run getapp uninstall as your regular user."
+            if [ -d "$INSTALL_BASE" ]; then
+                lock_user_package
+            fi
+        fi
+        uninstall_linux_arm64
+    elif [ "$BACKEND" = nixos ] || [ "$portable" = true ]; then
         if [ "$DRY_RUN" = false ]; then
             [ "$EUID" -ne 0 ] || die "Run getapp uninstall as your regular user."
             if [ -d "$INSTALL_BASE" ]; then

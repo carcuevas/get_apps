@@ -50,6 +50,8 @@ apps/
 8. Install desktop entry + chrome-sandbox perms if needed
 9. If `post_install()` defined — called for any extra steps (e.g. VS Code's second `.desktop` file)
 
+An app can replace this whole flow on ARM64 Linux (every distro, NixOS included) by defining `install_linux_arm64(url)` and `uninstall_linux_arm64()`. They run as the regular user with per-user paths. WinBox uses this to install in `~/bin` and run through FEX.
+
 ## Install paths by OS
 
 | | Linux | macOS |

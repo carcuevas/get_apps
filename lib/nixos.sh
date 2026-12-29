@@ -7,14 +7,20 @@ verify_sha256() {
         || die "SHA-256 mismatch for $(basename "$file")."
 }
 
-write_user_desktop_entry() {
-    local executable="$1" line arguments
+# Escape a path for use inside a double-quoted Exec argument.
+desktop_exec_escape() {
+    local value="$1"
     # Desktop entries unescape values before parsing the quoted Exec argument.
-    executable=${executable//\\/\\\\\\\\}
-    executable=${executable//\"/\\\\\"}
-    executable=${executable//\$/\\\\\$}
-    executable=${executable//\`/\\\\\`}
-    executable=${executable//%/%%}
+    value=${value//\\/\\\\\\\\}
+    value=${value//\"/\\\\\"}
+    value=${value//\$/\\\\\$}
+    value=${value//\`/\\\\\`}
+    printf '%s\n' "${value//%/%%}"
+}
+
+write_user_desktop_entry() {
+    local executable line arguments
+    executable=$(desktop_exec_escape "$1")
 
     while IFS= read -r line; do
         case "$line" in

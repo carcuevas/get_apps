@@ -90,13 +90,9 @@ let
       extraPkgs = pkgs: [ pkgs.nss pkgs.alsa-lib pkgs.libnotify pkgs.libsecret ];
     };
     terraform = vendorCli "terraform" "terraform";
-    winbox =
-      if pkgs.stdenv.hostPlatform.isAarch64 then
-        import ./winbox-box64.nix { inherit pkgs version src; }
-      else
-        pkgs.winbox4.overrideAttrs (_: {
-          inherit version src;
-        });
+    winbox = pkgs.winbox4.overrideAttrs (_: {
+      inherit version src;
+    });
   };
 in
 packages.${app}

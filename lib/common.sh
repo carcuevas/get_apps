@@ -189,10 +189,16 @@ reset_app_config() {
     unset -f url_linux_amd64 url_linux_arm64 url_macos_amd64 url_macos_arm64 2>/dev/null || true
     unset -f post_extract post_install post_install_nixos 2>/dev/null || true
     unset -f verify_pinned_download 2>/dev/null || true
-    unset -f install_portable 2>/dev/null || true
+    unset -f install_portable install_linux_arm64 uninstall_linux_arm64 2>/dev/null || true
 }
 
 # ── Main install orchestrator ─────────────────────────────────────────────────
+
+# Apps without an ARM64 Linux build can replace the whole install on that
+# platform, whatever the distro, by defining install_linux_arm64.
+has_linux_arm64_installer() {
+    declare -f install_linux_arm64 &>/dev/null && [ "$OS" = linux ] && [ "$ARCH" = arm64 ]
+}
 
 check_app_platform() {
     if [ "$BACKEND" = nixos ]; then
@@ -237,6 +243,12 @@ install_app() {
     if declare -f install_portable &>/dev/null; then
         set_user_install_paths
         install_portable "$SRC_URL"
+        return
+    fi
+
+    if has_linux_arm64_installer; then
+        set_user_install_paths
+        install_linux_arm64 "$SRC_URL"
         return
     fi
 
@@ -395,7 +407,10 @@ update_all() {
                 continue
             fi
         fi
-        if [ "$BACKEND" = nixos ]; then
+        if has_linux_arm64_installer; then
+            set_user_install_paths
+        fi
+        if [ "$BACKEND" = nixos ] || has_linux_arm64_installer; then
             [ -L "${INSTALL_BASE}/${PKG}" ] || continue
             if [ "${VERSIONED:-true}" = true ] && ! declare -f get_latest &>/dev/null; then
                 log "Update ${APP} with getapp update ${APP} -v VERSION."
