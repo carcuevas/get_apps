@@ -4,14 +4,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What This Repo Is
 
-**get_apps** is a collection of Bash scripts for installing desktop applications on Linux (and in MacOS in the future) directly from official sources — a safer alternative to AUR and other thigns. Each script in `bin/` handles one application end-to-end.
+**get_apps** is a collection of Bash scripts for installing desktop applications on Linux and macOS directly from official sources — a safer alternative to AUR and other thigns. Each script in `bin/` handles one application end-to-end.
 
 ## Running and testing
 
 No build system. The main entry point is `getapp` at the repo root:
 
 ```bash
-sudo ./getapp install terraform          # installs latest version automatically
+sudo ./getapp install terraform          # installs latest version automatically (no sudo on macOS)
 sudo ./getapp install terraform -v 1.8.0 # installs a specific version
 ./getapp list                            # list all available apps
 ./getapp install terraform --dry-run    # preview the install
@@ -56,9 +56,11 @@ An app can replace this whole flow on ARM64 Linux (every distro, NixOS included)
 
 | | Linux | macOS |
 |---|---|---|
-| App root | `/opt/{app}_{ver}` | `/usr/local/opt/{app}_{ver}` |
-| Binary | `/usr/local/bin/{app}` | `/usr/local/bin/{app}` |
+| App root | `/opt/{app}_{ver}` | `~/.local/share/getapp/packages/{app}_{ver}`, or `~/Applications/{MACOS_APP}` for app bundles |
+| Binary | `/usr/local/bin/{app}` | `~/.local/bin/{app}` |
 | Desktop | `/usr/share/applications/` | (skipped) |
+
+macOS installs always run as the regular user (`lib/macos.sh`), and must work with bash 3.2 and BSD tools. Test them with `bash tests/macos.sh`.
 
 ## App config variables
 
@@ -66,8 +68,10 @@ An app can replace this whole flow on ARM64 Linux (every distro, NixOS included)
 |---|---|---|---|
 | `PKG` | yes | — | install dir name and binary symlink name |
 | `EXEC_FILE` | yes | — | actual executable filename inside install dir |
-| `ARCHIVE_FORMAT` | yes | — | `tar.gz`, `zip`, `appimage`, or `deb`. Default/fallback only — if `url_{os}_{arch}()` ends in a recognized extension (`.tar.gz`, `.zip`, `.AppImage`, `.deb`, `.dmg`), that wins. Lets one app ship a different format per arch (e.g. AppImage on amd64, `.deb` on arm64). `.deb` extraction pulls the `data.tar.*` payload out of the package via `ar`/`tar` — no `dpkg` required. |
+| `ARCHIVE_FORMAT` | yes | — | `tar.gz`, `zip`, `appimage`, or `deb`. Default/fallback only — if `url_{os}_{arch}()` ends in a recognized extension (`.tar.gz`, `.zip`, `.AppImage`, `.deb`), that wins. Lets one app ship a different format per arch (e.g. AppImage on amd64, `.deb` on arm64). `.deb` extraction pulls the `data.tar.*` payload out of the package via `ar`/`tar` — no `dpkg` required. |
 | `VERSIONED` | no | `true` | `false` for always-latest apps (bitwarden, 1password) |
+| `MACOS_APP` | no | — | bundle name inside the DMG; installed to `~/Applications` on macOS |
+| `MACOS_LINKS` | no | — | space-separated paths inside the bundle to symlink into `~/.local/bin`; without it, a launcher named `PKG` opens the app |
 | `NEEDS_DESKTOP` | no | `false` | installs `.desktop` entry on Linux |
 | `NEEDS_CHROME_SANDBOX` | no | `false` | sets setuid root on `chrome-sandbox` (Electron apps) |
 

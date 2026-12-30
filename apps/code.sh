@@ -8,8 +8,6 @@ get_latest() { gh_latest microsoft vscode; }
 
 url_linux_amd64() { echo "https://update.code.visualstudio.com/${VERSION}/linux-x64/stable"; }
 url_linux_arm64() { echo "https://update.code.visualstudio.com/${VERSION}/linux-arm64/stable"; }
-url_macos_amd64() { echo "https://update.code.visualstudio.com/${VERSION}/darwin/stable"; }
-url_macos_arm64() { echo "https://update.code.visualstudio.com/${VERSION}/darwin-arm64/stable"; }
 
 post_extract() {
     local src="$1" dest="$2"

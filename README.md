@@ -10,7 +10,7 @@ This started when I was using Arch Linux and not trusting some AUR repos, so I g
 
 - `bash`, `wget` or `curl`
 - `tar`, `unzip`
-- `sudo` access for system-wide installs
+- `sudo` access for system-wide installs on Linux (macOS installs never need it)
 
 ## How it works
 
@@ -33,7 +33,7 @@ sudo ./getapp install terraform -v 1.8.0
 sudo ./getapp install postman -v 11.0.0
 ```
 
-Scripts install to `/opt/{app}` on Linux or `/usr/local/opt/{app}` on macOS, create a symlink in `/usr/local/bin`, and set up the desktop menu entry with icon on Linux. Don't forget to add `/usr/local/bin` to your PATH if it's not there already:
+On Linux, scripts install to `/opt/{app}`, create a symlink in `/usr/local/bin`, and set up the desktop menu entry with icon. macOS installs are per user, see [macOS](#macos). Don't forget to add `/usr/local/bin` to your PATH if it's not there already:
 
 ```bash
 export PATH=$PATH:/usr/local/bin   # add to ~/.bashrc or ~/.zshrc
@@ -42,8 +42,9 @@ export PATH=$PATH:/usr/local/bin   # add to ~/.bashrc or ~/.zshrc
 ## Uninstall
 
 On NixOS, run these commands as the same regular user who installed the app.
-Use `sudo` for system-wide GetApps installations on other Linux distributions
-or macOS. Run the Boosteroid uninstall as your regular user on every distro.
+Use `sudo` for system-wide GetApps installations on other Linux distributions.
+On macOS, run it without `sudo`, except to remove an older install from
+`/usr/local/opt`. Run the Boosteroid uninstall as your regular user on every distro.
 
 ```bash
 ./getapp uninstall terraform --dry-run
@@ -58,6 +59,37 @@ User configuration and projects outside the installation directories stay in
 place. Boosteroid's portable release directories include its rollback copies
 and logs stored beside the binary. For native installations, uninstall also
 removes older versions that GetApps marked when installing them.
+
+## macOS
+
+Run GetApps as your regular user, without `sudo`:
+
+```bash
+./getapp install kitty
+./getapp install ferdium
+./getapp install winbox -v 4.5
+./getapp install terraform
+```
+
+App bundles (Ferdium, kitty, WinBox) go to `~/Applications`.
+Command-line tools (logcli, Packer, Terraform) go to
+`~/.local/share/getapp/packages`. Commands for both go to `~/.local/bin`, so add
+it to your PATH:
+
+```bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile
+```
+
+GetApps checks the kitty and Ferdium downloads against the SHA-256 that GitHub
+records, and WinBox 4.5 against a pinned checksum. It does not replace an app in
+`~/Applications` that it did not install. `./getapp update` updates only the
+apps you installed with GetApps; WinBox needs `-v`.
+
+Earlier versions installed to `/usr/local/opt`. Remove those with
+`sudo ./getapp uninstall APP`.
+
+Run the macOS tests on Linux with `bash tests/macos.sh`. They mock the macOS
+tools.
 
 ## NixOS
 
@@ -350,7 +382,8 @@ Run the platform list and Boosteroid regression tests on x86-64 Linux with
 | Brave              | ✅          | 🔜          | 🔜          | 🔜          |
 | Darktable          | ✅          | 🔜          | 🔜          | 🔜          |
 | Draw.io Desktop    | ✅          | 🔜          | 🔜          | 🔜          |
-| Ferdium            | ✅ AppImage | ✅ deb      | 🔜          | 🔜          |
+| Ferdium            | ✅ AppImage | ✅ deb      | ✅          | ✅          |
+| kitty              | —           | —           | ✅          | ✅          |
 | KeePassXC          | ✅ NixOS    | ✅ NixOS    | —           | —           |
 | Logcli (Grafana)   | ✅          | ✅          | ✅          | ✅          |
 | Packer             | ✅          | ✅          | ✅          | ✅          |
@@ -360,9 +393,9 @@ Run the platform list and Boosteroid regression tests on x86-64 Linux with
 | Slacky (third-party Slack client) | — | ✅ AppImage, NixOS | — | —        |
 | Terraform          | ✅          | ✅          | ✅          | ✅          |
 | Tidal Hi-Fi        | ✅ AppImage | —           | —           | —           |
-| VS Code            | ✅          | 🔜          | 🔜          | 🔜          |
+| VS Code            | ✅          | 🔜          | —           | —           |
 | WinBox             | ✅          | ✅ ‡        | ✅ †        | ✅ †        |
 
-✅ = working · 🔜 = planned · — = not available from vendor  
+✅ = working · 🔜 = planned · — = not available from vendor or not packaged here  
 † WinBox macOS is a universal binary (Intel + Apple Silicon) in a single DMG  
 ‡ WinBox Linux ARM64 runs the x86_64 build through [FEX](https://fex-emu.com), which you install separately. See [WinBox on ARM64 Linux](#winbox-on-arm64-linux)

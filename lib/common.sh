@@ -44,9 +44,7 @@ set_install_paths() {
         BIN_DIR="/usr/local/bin"
         DESKTOP_DIR="/usr/share/applications"
     else
-        INSTALL_BASE="/usr/local/opt"
-        BIN_DIR="/usr/local/bin"
-        DESKTOP_DIR=""
+        set_macos_install_paths
     fi
 }
 
@@ -185,6 +183,7 @@ hashicorp_latest() {
 reset_app_config() {
     unset PKG EXEC_FILE ARCHIVE_FORMAT VERSIONED NEEDS_DESKTOP NEEDS_CHROME_SANDBOX
     unset NIXOS_EXEC_FILE NIXOS_DESKTOP_FILE NIXOS_DESKTOP_ID NIXOS_ARM64 APP_BACKEND
+    unset MACOS_APP MACOS_LINKS
     unset -f get_latest 2>/dev/null || true
     unset -f url_linux_amd64 url_linux_arm64 url_macos_amd64 url_macos_arm64 2>/dev/null || true
     unset -f post_extract post_install post_install_nixos 2>/dev/null || true
@@ -218,6 +217,9 @@ check_app_platform() {
 install_app() {
     local platform_error
     platform_error=$(check_app_platform) || die "$platform_error"
+    if [ "$OS" = macos ] && [ "$EUID" -eq 0 ]; then
+        die "GetApps installs for the current user on macOS. Run it without sudo."
+    fi
 
     # Resolve version
     if [ -z "$VERSION" ] && declare -f get_latest &>/dev/null; then
@@ -257,6 +259,12 @@ install_app() {
         return
     fi
 
+    if [ "$OS" = macos ] && [ -n "${MACOS_APP:-}" ]; then
+        install_macos_app "$SRC_URL"
+        macos_install_notes
+        return
+    fi
+
     # Destination directory
     if [ "${VERSIONED:-true}" = "true" ] && [ -n "$VERSION" ]; then
         DEST_DIR="${INSTALL_BASE}/${PKG}_${VERSION}"
@@ -269,7 +277,6 @@ install_app() {
     # AppImage on amd64 but a .deb on arm64).
     local fmt="${ARCHIVE_FORMAT:-tar.gz}"
     case "$SRC_URL" in
-        *.dmg)                  fmt="dmg" ;;
         *.deb)                  fmt="deb" ;;
         *.[Aa]pp[Ii]mage)       fmt="appimage" ;;
         *.tar.gz|*.tgz)         fmt="tar.gz" ;;
@@ -296,6 +303,9 @@ install_app() {
     fi
 
     log "Installing ${APP} ${VERSION:-latest} (${OS}/${ARCH})..."
+    if [ "$OS" = macos ]; then
+        mkdir -p "$INSTALL_BASE" "$BIN_DIR"
+    fi
 
     # AppImage — download to tmp first, then mv (avoids "Text file busy" on running apps)
     if [ "$fmt" = "appimage" ]; then
@@ -303,26 +313,6 @@ install_app() {
         download "$SRC_URL" "$TMP_ARCHIVE"
         chmod +x "$TMP_ARCHIVE"
         mv "$TMP_ARCHIVE" "${DEST_DIR}/${EXEC_FILE}"
-    elif [ "$fmt" = "dmg" ]; then
-        local TMP_MOUNT="/tmp/${PKG}_mnt_$$"
-        mkdir -p "$TMP_MOUNT"
-        download "$SRC_URL" "$TMP_ARCHIVE"
-        hdiutil attach -nobrowse -quiet "$TMP_ARCHIVE" -mountpoint "$TMP_MOUNT" \
-            || die "Failed to mount DMG"
-        local app_src
-        app_src=$(find "$TMP_MOUNT" -maxdepth 1 -name "*.app" | head -1)
-        [ -z "$app_src" ] && { hdiutil detach "$TMP_MOUNT" 2>/dev/null; die "No .app bundle in DMG"; }
-        rm -rf "$DEST_DIR"
-        mkdir -p "$DEST_DIR"
-        cp -r "$app_src" "$DEST_DIR/"
-        hdiutil detach "$TMP_MOUNT" -quiet 2>/dev/null || true
-        rm -rf "$TMP_MOUNT" "$TMP_ARCHIVE"
-        local app_name
-        app_name=$(basename "$app_src")
-        local inner_bin
-        inner_bin=$(find "$DEST_DIR/${app_name}/Contents/MacOS" -maxdepth 1 -type f | head -1)
-        [ -n "$inner_bin" ] && EXEC_FILE="${app_name}/Contents/MacOS/$(basename "$inner_bin")"
-        declare -f post_extract &>/dev/null && post_extract "$DEST_DIR" "$DEST_DIR"
     else
         mkdir -p "$TMP_EXTRACT"
         download "$SRC_URL" "$TMP_ARCHIVE"
@@ -369,6 +359,9 @@ install_app() {
     declare -f post_install &>/dev/null && post_install
 
     echo "Done. ${APP} ${VERSION:-latest} installed successfully."
+    if [ "$OS" = macos ]; then
+        macos_install_notes
+    fi
 }
 
 # ── List / update ─────────────────────────────────────────────────────────────
@@ -410,8 +403,10 @@ update_all() {
         if has_linux_arm64_installer; then
             set_user_install_paths
         fi
-        if [ "$BACKEND" = nixos ] || has_linux_arm64_installer; then
-            [ -L "${INSTALL_BASE}/${PKG}" ] || continue
+        if [ "$BACKEND" = nixos ] || [ "$OS" = macos ] || has_linux_arm64_installer; then
+            # macOS app bundles leave a record directory instead of a symlink.
+            [ -L "${INSTALL_BASE}/${PKG}" ] ||
+                [ -f "${INSTALL_BASE}/${PKG}/.getapp-installed" ] || continue
             if [ "${VERSIONED:-true}" = true ] && ! declare -f get_latest &>/dev/null; then
                 log "Update ${APP} with getapp update ${APP} -v VERSION."
                 continue

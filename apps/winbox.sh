@@ -5,11 +5,14 @@ NEEDS_DESKTOP=true
 NEEDS_CHROME_SANDBOX=false
 NIXOS_EXEC_FILE=WinBox
 NIXOS_ARM64=true
+MACOS_APP=WinBox.app
 
 verify_pinned_download() {
-    if [ "$VERSION" = 4.5 ]; then
-        verify_sha256 "$1" 5192817089eb91ac5d03edc68661b2603ef81f8098627ab4fd9425b6cc7546a2
-    fi
+    [ "$VERSION" = 4.5 ] || return 0
+    case "${1##*/}" in
+        *.dmg) verify_sha256 "$1" 5b74abd05e28698355dd63a52b2d11b9deef06b7f29a4c79c6b91ecc8f8904bf ;;
+        *)     verify_sha256 "$1" 5192817089eb91ac5d03edc68661b2603ef81f8098627ab4fd9425b6cc7546a2 ;;
+    esac
 }
 
 # No API for the latest WinBox version. Run getapp install winbox -v VERSION.

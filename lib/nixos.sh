@@ -2,9 +2,14 @@
 # NixOS installs use the same vendor URLs as native installs.
 
 verify_sha256() {
-    local file="$1" expected="$2"
-    printf '%s  %s\n' "$expected" "$file" | sha256sum --check --status \
-        || die "SHA-256 mismatch for $(basename "$file")."
+    local file="$1" expected="$2" actual
+    # Compare here: the --check options differ between GNU and macOS tools.
+    if command -v sha256sum &>/dev/null; then
+        actual=$(sha256sum < "$file")
+    else
+        actual=$(shasum -a 256 < "$file")
+    fi
+    [ "${actual%% *}" = "$expected" ] || die "SHA-256 mismatch for $(basename "$file")."
 }
 
 # Escape a path for use inside a double-quoted Exec argument.

@@ -24,6 +24,8 @@ APPS_DIR="${SCRIPT_DIR}/apps"
 source "${LIB_DIR}/common.sh"
 # shellcheck source=lib/nixos.sh
 source "${LIB_DIR}/nixos.sh"
+# shellcheck source=lib/macos.sh
+source "${LIB_DIR}/macos.sh"
 # shellcheck source=lib/uninstall.sh
 source "${LIB_DIR}/uninstall.sh"
 

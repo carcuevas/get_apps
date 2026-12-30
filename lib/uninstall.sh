@@ -137,6 +137,8 @@ uninstall_app() (
             fi
         fi
         uninstall_user_package "${INSTALL_BASE}/${PKG}" "${BIN_DIR}/${PKG}"
+    elif [ "$OS" = macos ] && [ "$EUID" -ne 0 ] && [ -n "${MACOS_APP:-}" ]; then
+        uninstall_macos_app
     else
         uninstall_native_package "${INSTALL_BASE}/${PKG}" "${BIN_DIR}/${PKG}"
     fi
@@ -145,5 +147,8 @@ uninstall_app() (
         log "No GetApps installation found for ${APP}."
     elif [ "$DRY_RUN" = false ]; then
         log "Uninstalled ${APP}."
+    fi
+    if [ "$OS" = macos ] && [ "$EUID" -ne 0 ]; then
+        macos_legacy_note
     fi
 )
